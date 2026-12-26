@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://oyun/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cati"
+ad = "Çatı"
+fiyat = 12
+agirlik = 1
+kapasite = 4
+kira = 0
+aciklama = "Kar yarı, kira +3"
+renk = Color(0.80, 0.33, 0.27, 1)
+sans = 0.7
+ilk_gun = 99

@@ -17,6 +17,8 @@ static func ciz(c: CanvasItem, id: String, r: Rect2, isik: float = 0.0, t: float
 		"perde": _perde(c, k, b, p)
 		"dukkan": _dukkan(c, k, b, p, isik, tohum)
 		"bahce": _bahce(c, k, b, p, t, eg)
+		"cati": _cati(c, b, p, tohum)
+		"kaya": _kaya(c, b, p, tohum)
 		"teras": _teras(c, k, b, p, isik, t)
 
 
@@ -33,6 +35,7 @@ static func isiklar(id: String, tohum: int) -> Array[Rect2]:
 			return r
 		"dukkan": return [Rect2(9, 34, 32, 29), Rect2(53, 35, 12, 24)]
 		"teras": return [Rect2(6, 14, 62, 42)]
+		"cati": return [Rect2(32, 43, 10, 10)]
 	return []
 
 
@@ -173,3 +176,37 @@ static func _teras(c: CanvasItem, k: Callable, b: float, p: Vector2, isik: float
 	c.draw_rect(k.call(3, 60, 68, 12), Color(0.75, 0.9, 1.0, 0.35))
 	c.draw_rect(k.call(0, 71, 74, 3), Color("4a3a70"))
 	_doseme(c, k, Color("f3d27a"))
+
+
+static func _cati(c: CanvasItem, b: float, p: Vector2, tohum: int) -> void:
+	var ana: Color = [Color("cf5240"), Color("b8453f"), Color("d8703f")][absi(tohum) % 3]
+	c.draw_colored_polygon(_cokgen(p, b, [10, 74, 10, 44, 37, 22, 64, 44, 64, 74]), Color("efe3cd"))
+	c.draw_colored_polygon(_cokgen(p, b, [37, 22, 64, 44, 64, 74, 37, 74]), Color(0, 0, 0, 0.07))
+	c.draw_rect(Rect2(p + Vector2(52, 14) * b, Vector2(9, 24) * b), Color("9a6a54"))
+	c.draw_rect(Rect2(p + Vector2(50, 12) * b, Vector2(13, 5) * b), Color("7d5342"))
+	c.draw_colored_polygon(_cokgen(p, b, [37, 8, 76, 44, 69, 52, 37, 23, 5, 52, -2, 44]), ana)
+	c.draw_colored_polygon(_cokgen(p, b, [37, 8, -2, 44, 1.5, 47.5, 37, 14]), ana.lightened(0.22))
+	c.draw_circle(p + Vector2(37, 48) * b, 9.5 * b, Color("fdfbf5"), true, -1.0, true)
+	c.draw_circle(p + Vector2(37, 48) * b, 7 * b, Color("5d8fc4"), true, -1.0, true)
+	c.draw_line(p + Vector2(30, 48) * b, p + Vector2(44, 48) * b, Color("fdfbf5"), 1.6 * b)
+	c.draw_line(p + Vector2(37, 41) * b, p + Vector2(37, 55) * b, Color("fdfbf5"), 1.6 * b)
+	c.draw_rect(Rect2(p + Vector2(8, 68) * b, Vector2(58, 6) * b), Color("d9cdb6"))
+
+
+static func _cokgen(p: Vector2, b: float, n: Array) -> PackedVector2Array:
+	var r := PackedVector2Array()
+	for i in range(0, n.size(), 2):
+		r.append(p + Vector2(n[i], n[i + 1]) * b)
+	return r
+
+
+static func _kaya(c: CanvasItem, b: float, p: Vector2, _tohum: int) -> void:
+	c.draw_colored_polygon(_cokgen(p, b, [0, 74, 1, 30, 9, 4, 30, 0, 74, 0, 74, 74]), Color("767c88"))
+	c.draw_colored_polygon(_cokgen(p, b, [9, 4, 30, 0, 74, 0, 70, 13, 44, 19, 18, 15]), Color("a4aab5"))
+	c.draw_colored_polygon(_cokgen(p, b, [18, 15, 44, 19, 38, 48, 14, 44]), Color("8d939f"))
+	c.draw_colored_polygon(_cokgen(p, b, [44, 19, 70, 13, 74, 0, 74, 74, 52, 74, 38, 48]), Color("626874"))
+	c.draw_colored_polygon(_cokgen(p, b, [14, 44, 38, 48, 52, 74, 0, 74, 1, 52]), Color("6c727e"))
+	c.draw_line(p + Vector2(24, 26) * b, p + Vector2(31, 38) * b, Color(0, 0, 0, 0.25), 1.6 * b, true)
+	c.draw_line(p + Vector2(56, 34) * b, p + Vector2(62, 56) * b, Color(0, 0, 0, 0.25), 1.6 * b, true)
+	c.draw_circle(p + Vector2(10, 71) * b, 5 * b, Color("5f9a55"), true, -1.0, true)
+	c.draw_circle(p + Vector2(18, 73) * b, 4 * b, Color("4d8548"), true, -1.0, true)

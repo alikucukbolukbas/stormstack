@@ -11,13 +11,18 @@ const Arka = preload("res://oyun/arka_plan.gd")
 const H: float = 74.0
 const ATLAS_H: int = 96
 const ATLAS_SATIR: int = 10
-const TON: Dictionary = {"firtina": Color("2b3654"), "deprem": Color("5a3438"), "sel": Color("2b4a56")}
+const TON: Dictionary = {"firtina": Color("2b3654"), "deprem": Color("5a3438"), "sel": Color("2b4a56"), "kar": Color("43577a")}
+const GOK: Array = [
+	[Color("2f86d6"), Color("8fd0f0"), Color("fff0cf")], [Color("3f8fd0"), Color("a5d8e8"), Color("f3f3cf")], [Color("4a86c4"), Color("e8c9a4"), Color("f7b98a")],
+	[Color("5b8fc6"), Color("b9d3ea"), Color("eef3fa")], [Color(0.20, 0.47, 0.80), Color(0.56, 0.77, 0.92), Color(1.0, 0.87, 0.70)],
+]
 
 var oyun: Control
 var zaman: float = 0.0
 var gece_o: float = 0.0      # 0 gündüz, 1 gece
 var siddet: float = 0.0      # afetin gücü yavaşça yükselir
 var su_o: float = 0.0
+var kar_o: float = 0.0       # çatılarda biriken kar
 var sarsinti: float = 0.0
 var simsek: float = 0.0
 var sallan: Dictionary = {}  # kırılmak üzere olan parça: Resource -> saniye
@@ -30,6 +35,7 @@ var _isik := Node2D.new()
 var _enkaz := Node2D.new()
 var _su := ColorRect.new()
 var _yagmur := ColorRect.new()
+var _kar := ColorRect.new()
 var _on := Node2D.new()
 var _atlas := SubViewport.new()
 var _gurultu: ImageTexture
@@ -54,13 +60,14 @@ func kur(o: Control) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dokular()
-	for k: ColorRect in [_gok, _su, _yagmur]:
+	for k: ColorRect in [_gok, _su, _yagmur, _kar]:
 		k.mouse_filter = MOUSE_FILTER_IGNORE
-	for k: CanvasItem in [_gok, _sehir, _yildirim, _bina, _isik, _enkaz, _su, _yagmur, _on]:
+	for k: CanvasItem in [_gok, _sehir, _yildirim, _bina, _isik, _enkaz, _su, _yagmur, _kar, _on]:
 		add_child(k)
 	_golge(_gok, "gok")
 	_golge(_su, "su")
 	_golge(_yagmur, "yagmur")
+	_golge(_kar, "kar")
 	var ek := CanvasItemMaterial.new()
 	ek.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_isik.material = ek
@@ -245,6 +252,7 @@ func guncelle(d: float, gece: bool, afet_t: float) -> void:
 	gece_o = move_toward(gece_o, 1.0 if gece else 0.0, d * 0.45)
 	siddet = move_toward(siddet, 1.0 if gece and afet_t > 1.2 else 0.0, d * (0.40 if gece else 0.7))
 	su_o = move_toward(su_o, 1.0 if gece and _tur == "sel" and afet_t > 1.0 else 0.0, d * 0.32)
+	kar_o = move_toward(kar_o, 1.0 if gece and _tur == "kar" and afet_t > 1.0 else 0.0, d * (0.22 if gece else 0.4))
 	sarsinti = maxf(move_toward(sarsinti, 0.0, d * 16.0), siddet * 4.0 if _tur == "deprem" else 0.0)
 	simsek = move_toward(simsek, 0.0, d * 2.6)
 	_yil_t -= d
@@ -273,18 +281,26 @@ func guncelle(d: float, gece: bool, afet_t: float) -> void:
 
 
 func _golge_ayar(o: Dictionary) -> void:
+	var bolge: int = oyun.durum.bolge()
 	_gok.position = Vector2(-20, -20)
 	_gok.size = size + Vector2(40, 40)
 	_yagmur.position = Vector2.ZERO
 	_yagmur.size = Vector2(size.x, zemin() + 18)
 	var kapali: float = gece_o * (1.0 if _tur != "deprem" else 0.45)
-	for a: Array in [["boyut", _gok.size], ["zemin", zemin() + 20.0], ["gece", gece_o], ["kapali", kapali], ["simsek", simsek], ["kayma", _bulut_kayma], ["ton", TON[_tur]]]:
+	for a: Array in [["boyut", _gok.size], ["zemin", zemin() + 20.0], ["gece", gece_o], ["kapali", kapali], ["simsek", simsek], ["kayma", _bulut_kayma], ["ton", TON[_tur]],
+			["gun_ust", GOK[bolge][0]], ["gun_orta", GOK[bolge][1]], ["gun_alt", GOK[bolge][2]]]:
 		_gok.material.set_shader_parameter(a[0], a[1])
 	var yag: float = siddet if _tur == "firtina" else (gece_o * 0.45 if _tur == "sel" else 0.0)
 	_yagmur.visible = yag > 0.01
 	for a: Array in [["boyut", _yagmur.size], ["siddet", yag], ["yon", float(o.yon)], ["egim", 0.40 if _tur == "firtina" else 0.08],
 			["sis", siddet if _tur == "firtina" else yag * 0.5], ["simsek", simsek], ["t", zaman * 0.62]]:
 		_yagmur.material.set_shader_parameter(a[0], a[1])
+	_kar.position = Vector2.ZERO
+	_kar.size = _yagmur.size
+	var kar: float = maxf(siddet if _tur == "kar" else 0.0, 0.22 if bolge == 3 and _tur != "sel" else 0.0)
+	_kar.visible = kar > 0.01
+	for a: Array in [["boyut", _kar.size], ["siddet", kar], ["yon", float(o.yon)], ["t", zaman]]:
+		_kar.material.set_shader_parameter(a[0], a[1])
 	_su.visible = su_o > 0.01
 	var y: float = su_o * su_o * (3.0 - 2.0 * su_o) * H * 1.8
 	_su.position = Vector2(0, zemin() - y - 4.0)
@@ -373,9 +389,11 @@ func _fizik(d: float, o: Dictionary) -> void:
 # --- Çizim ---
 
 func _sehir_ciz() -> void:
-	Arka.sehir(_sehir, size, zemin(), gece_o, TON[_tur], simsek)
+	var bolge: int = oyun.durum.bolge()
+	Arka.manzara(_sehir, bolge, size, zemin(), gece_o, TON[_tur], simsek, zaman)
 	var o: Dictionary = oyun.durum.olay()
-	Arka.yer(_sehir, size, zemin(), gece_o, zaman, siddet * o.yon if _tur == "firtina" else 0.0)
+	Arka.yer(_sehir, bolge, size, zemin(), gece_o, zaman, siddet * o.yon if _tur == "firtina" else 0.0)
+	Arka.toprak(_sehir, bolge, size, zemin(), gece_o)
 
 
 func _yildirim_ciz() -> void:
@@ -392,7 +410,33 @@ func _yildirim_ciz() -> void:
 		_yildirim.draw_polyline(_yil_nokta[i], Color(1, 1, 1, a), 3.2 * k, true)
 
 
+## Geniş ekranda sokağın iki yanını dolduran binalar: [ortadan uzaklık, büyüklük, sütunlar]
+const KOMSULAR: Array = [
+	[-500.0, 56.0, [["dukkan", "oda", "oda"], ["dukkan", "oda", "oda", "bahce"], ["kolon", "oda"]]],
+	[505.0, 58.0, [["dukkan", "oda", "cati"], ["perde", "oda", "oda", "oda"], ["dukkan", "oda", "bahce"]]],
+	[-735.0, 50.0, [["dukkan", "oda", "oda", "cati"], ["dukkan", "bahce"]]],
+	[730.0, 52.0, [["kolon", "oda"], ["dukkan", "oda", "oda", "teras"]]],
+]
+
+
+func _komsu(cizici: Callable) -> void:
+	for n in KOMSULAR.size():
+		var k: Array = KOMSULAR[n]
+		var en: float = k[1] * k[2].size()
+		if absf(k[0]) + en * 0.5 > size.x * 0.5 + 60.0:
+			continue
+		if n == 3 and oyun.durum.bolge() == 0 and size.x < 1900.0:
+			continue # deniz fenerini kapatma
+		for s in k[2].size():
+			for kat in k[2][s].size():
+				cizici.call(k[2][s][kat], Rect2(size.x * 0.5 + k[0] - en * 0.5 + s * k[1], zemin() - (kat + 1) * k[1], k[1], k[1]), (n * 3 + s * 7 + kat * 4) % 10)
+
+
 func _bina_ciz() -> void:
+	_komsu(func(id: String, r: Rect2, tohum: int) -> void:
+		Parca.ciz(_bina, id, r, gece_o * 0.15, zaman, tohum, siddet if _tur == "firtina" else 0.0)
+		# Uzakta kalsınlar, oyuncunun binasıyla karışmasın
+		_bina.draw_rect(r, Color(Color("a9bdd3").lerp(TON[_tur], gece_o), 0.42)))
 	var c: Node2D = _bina
 	var b: Array = oyun.durum.bina
 	var o: Dictionary = oyun.durum.olay()
@@ -420,6 +464,32 @@ func _bina_ciz() -> void:
 			if s == 0 or b[s - 1].size() <= kat:
 				c.draw_rect(Rect2(0, 0, 3, H), Color(1, 1, 1, 0.16))
 	c.draw_set_transform(Vector2.ZERO)
+	# Kapalı sütunlar ve kat sınırı
+	for s in Durum.SUTUN:
+		if not oyun.durum.acik[s]:
+			var r: Rect2 = hucre(s, 0)
+			c.draw_rect(Rect2(r.position.x + 5, r.end.y - 20, H - 10, 12), Color("f4f1ea"))
+			for i in 4:
+				c.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + 9 + i * 16, r.end.y - 8), Vector2(r.position.x + 17 + i * 16, r.end.y - 8), Vector2(r.position.x + 23 + i * 16, r.end.y - 20), Vector2(r.position.x + 15 + i * 16, r.end.y - 20)]), Color("e8553f"))
+			for x: float in [12.0, H - 16.0]:
+				c.draw_rect(Rect2(r.position.x + x, r.end.y - 26, 4, 26), Color("6b7080"))
+	# Çatılarda biriken kar
+	if kar_o > 0.02:
+		for s in b.size():
+			if b[s].is_empty():
+				continue
+			var kat: int = b[s].size() - 1
+			var r: Rect2 = kare(s, kat, b[s][kat])
+			var h: float = kar_o * (9.0 + 1.6 * o.guc if _tur == "kar" else 8.0)
+			var n := PackedVector2Array([Vector2(r.end.x + 2, r.position.y + 4), Vector2(r.position.x - 2, r.position.y + 4)])
+			if b[s][kat].id == "cati":
+				h *= 0.5
+				n = PackedVector2Array([r.position + Vector2(76, 45), r.position + Vector2(37, 9), r.position + Vector2(-2, 45)])
+				n.append_array([r.position + Vector2(-2, 45 - h), r.position + Vector2(37, 9 - h * 1.4), r.position + Vector2(76, 45 - h)])
+			else:
+				for i in 9:
+					n.append(Vector2(r.position.x - 2 + i * (H + 4) / 8.0, r.position.y - h * (0.55 + 0.45 * sin(PI * i / 8.0)) - sin(i * 2.1 + s) * 1.5))
+			c.draw_colored_polygon(n, Color("f4f8ff"))
 
 
 ## Pencerelerden taşan ışık. Zorlanan katlarda titrer.
@@ -442,6 +512,12 @@ func _isik_ciz() -> void:
 				c.draw_rect(q, Color(0.62, 0.40, 0.13, g))
 				c.draw_rect(Rect2(q.position + Vector2(0, q.size.y * 0.55), Vector2(q.size.x, q.size.y * 0.45)), Color(0.22, 0.14, 0.03, g))
 				c.draw_texture_rect(_hale, q.grow(34), false, Color(1.0, 0.62, 0.22, 0.30 * g))
+	_komsu(func(id: String, r: Rect2, tohum: int) -> void:
+		var b2: float = r.size.x / H
+		for q: Rect2 in Parca.isiklar(id, tohum):
+			var w := Rect2(r.position + q.position * b2, q.size * b2)
+			_isik.draw_rect(w, Color(0.42, 0.28, 0.10, gece_o))
+			_isik.draw_texture_rect(_hale, w.grow(20), false, Color(1.0, 0.62, 0.22, 0.16 * gece_o)))
 	# Sokak lambaları
 	var ox: float = size.x * 0.5
 	for x: float in [-292.0, 291.0]:

@@ -83,3 +83,24 @@ static func olay_simgesi(c: CanvasItem, tur: String, yon: int, m: Vector2, r: fl
 				for j in 17:
 					n.append(m + Vector2(-r + j * r / 8.0, (i - 1) * r * 0.6 + sin(j * PI / 4.0) * r * 0.17))
 				c.draw_polyline(n, renk, r * 0.18, true)
+		"kar":
+			for i in 3:
+				var y := Vector2.from_angle(i * PI / 3.0 + PI / 6.0) * r
+				c.draw_line(m - y, m + y, renk, r * 0.16, true)
+				for u: float in [-1.0, 1.0]:
+					for k: float in [-0.7, 0.7]:
+						c.draw_line(m + y * u * 0.55, m + y * u * 0.55 + (y * u).rotated(k) * 0.36, renk, r * 0.13, true)
+
+
+static func yildiz(c: CanvasItem, m: Vector2, r: float, dolu: bool) -> void:
+	var n := PackedVector2Array()
+	for i in 10:
+		n.append(m + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (r if i % 2 == 0 else r * 0.48))
+	c.draw_colored_polygon(n, SARI if dolu else Color(0.55, 0.6, 0.72, 0.55))
+	n.append(n[0])
+	c.draw_polyline(n, Color("c98a1b") if dolu else Color(0.35, 0.4, 0.52, 0.6), maxf(1.5, r * 0.12), true)
+
+
+static func kilit(c: CanvasItem, m: Vector2, r: float, renk: Color) -> void:
+	c.draw_arc(m + Vector2(0, -r * 0.25), r * 0.42, PI, TAU, 14, renk, r * 0.2, true)
+	kutu(c, Rect2(m + Vector2(-r * 0.62, -r * 0.2), Vector2(r * 1.24, r * 0.95)), renk, r * 0.2)

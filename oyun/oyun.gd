@@ -6,6 +6,9 @@ const Hesap = preload("res://oyun/hesap.gd")
 const Durum = preload("res://oyun/durum.gd")
 const Ses = preload("res://oyun/ses.gd")
 const Parca = preload("res://oyun/parca_cizim.gd")
+const Bolumler = preload("res://oyun/bolumler.gd")
+const Ilerleme = preload("res://oyun/ilerleme.gd")
+const Harita = preload("res://oyun/harita.gd")
 const Ayar = preload("res://oyun/ayar.gd")
 const Pencere = preload("res://oyun/pencereler.gd")
 const Acilis = preload("res://oyun/studyo_acilis.gd")
@@ -13,13 +16,14 @@ const Sahne = preload("res://oyun/sahne.gd")
 
 const H: float = 74.0
 const KAYIT: String = "user://stormstack_oyun.cfg"
-const OLAY_AD: Dictionary = {"firtina": "Fırtına", "deprem": "Deprem", "sel": "Sel"}
+const KAYIT_BOLUM: String = "user://stormstack_bolum.cfg"
+const OLAY_AD: Dictionary = {"firtina": "Fırtına", "deprem": "Deprem", "sel": "Sel", "kar": "Kar"}
 const GUC_SIMGE: Dictionary = {
 	"beton": "kolon", "duvar": "oda", "alasim": "celik", "luks": "oda", "carsi": "dukkan", "yesil": "bahce",
-	"kalkan": "firtina", "temel": "deprem", "toptan": "para", "sigorta": "para", "hibe": "para",
+	"kalkan": "firtina", "temel": "deprem", "isitma": "kar", "toptan": "para", "sigorta": "para", "hibe": "para",
 }
 
-enum Asama { MENU, GUNDUZ, GECE, SABAH, SECIM, BITTI }
+enum Asama { MENU, GUNDUZ, GECE, SABAH, SECIM, BITTI, HARITA }
 
 var durum := Durum.new()
 var ses: Ses
@@ -46,6 +50,15 @@ var onay_isi: String = ""
 var kosu: int = 0                   # değişince süren gece akışı durur
 var kayitli_surum: int = -1
 var _son_us: int = 0
+var harita_y: float = 0.0           # kameranın dünya yüksekliği
+var harita_hedef: float = NAN       # yumuşak kaydırma hedefi
+var harita_hiz: float = 0.0
+var harita_isaret: float = 0.0
+var harita_tut: float = NAN
+var harita_yol: float = 0.0
+var secili_bolum: int = 0
+var kayitli_bolum: int = -1         # yarım kalan bölüm, yoksa -1
+var yeni_yildiz: int = 0
 static var acilis_gosterildi: bool = false
 var basili: String = ""
 var tiklar: Array = []
@@ -79,6 +92,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_tree().quit_on_go_back = false
 	Ayar.yukle()
+	Ilerleme.yukle()
+	var kb := ConfigFile.new()
+	if kb.load(KAYIT_BOLUM) == OK:
+		kayitli_bolum = kb.get_value("oyun", "durum", {}).get("bolum", -1)
+	harita_isaret = Ilerleme.siradaki()
 	ses = Ses.new()
 	add_child(ses)
 	sahne = Sahne.new()
@@ -115,8 +133,10 @@ func _geri_tusu() -> void:
 		_pencere_kapat()
 	elif asama == Asama.MENU:
 		get_tree().quit()
-	elif asama == Asama.BITTI:
+	elif asama == Asama.HARITA:
 		_menuye_don()
+	elif asama == Asama.BITTI:
+		_cik()
 	else:
 		_duraklat()
 
@@ -141,7 +161,7 @@ func _pencere_kapat() -> void:
 
 
 func _duraklat() -> void:
-	if asama not in [Asama.MENU, Asama.BITTI] and pencereler.is_empty():
+	if asama not in [Asama.MENU, Asama.BITTI, Asama.HARITA] and pencereler.is_empty():
 		_pencere_ac("duraklat")
 
 
@@ -155,6 +175,10 @@ func kayit_var() -> bool:
 	return FileAccess.file_exists(KAYIT)
 
 
+func _yol() -> String:
+	return KAYIT if durum.bolum < 0 else KAYIT_BOLUM
+
+
 ## Gündüz her değişiklikte yazılır. Gece kapanırsa o günün son hali kalır.
 func _kaydet_oyunu() -> void:
 	if asama not in [Asama.GUNDUZ, Asama.SECIM] or durum.elde != null:
@@ -162,23 +186,31 @@ func _kaydet_oyunu() -> void:
 	var k := ConfigFile.new()
 	k.set_value("oyun", "durum", durum.kayda_cevir())
 	k.set_value("oyun", "secenekler", secenekler if asama == Asama.SECIM else [])
-	k.save(KAYIT)
+	k.save(_yol())
+	if durum.bolum >= 0:
+		kayitli_bolum = durum.bolum
 	kayitli_surum = durum.surum
 
 
 func _kaydi_sil() -> void:
-	if kayit_var():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(KAYIT))
+	if FileAccess.file_exists(_yol()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_yol()))
+	if durum.bolum >= 0:
+		kayitli_bolum = -1
 
 
-func _devam_et() -> void:
+func _devam_et(yol: String) -> void:
 	var k := ConfigFile.new()
 	var yeni := Durum.new()
-	if k.load(KAYIT) != OK or not yeni.kayittan_yukle(k.get_value("oyun", "durum", {})):
-		_kaydi_sil()
-		_yeni_oyun()
+	if k.load(yol) != OK or not yeni.kayittan_yukle(k.get_value("oyun", "durum", {})):
+		# Kayıt okunamadı, aynı oyunu baştan aç.
+		if yol == KAYIT:
+			_yeni_oyun()
+		else:
+			_bolum_baslat(maxi(0, kayitli_bolum))
 		return
 	kosu += 1
+	pencereler.clear()
 	durum = yeni
 	_tahmin_anahtari = []
 	sahne.temizle()
@@ -218,7 +250,51 @@ func _menuye_don() -> void:
 	_gec(Asama.MENU)
 
 
+## Haritayı açar. Yeni bölüm açıldıysa işaret oraya yürür.
+func _haritaya_git() -> void:
+	kosu += 1
+	pencereler.clear()
+	konfeti.clear()
+	ucanlar.clear()
+	mesaj_t = 0.0
+	afis_t = 99.0
+	ses.gece("")
+	harita_y = Harita.dunya_y(harita_isaret)
+	harita_hiz = 0.0
+	harita_tut = NAN
+	harita_hedef = Harita.dunya_y(Ilerleme.siradaki())
+	_gec(Asama.HARITA)
+
+
+func _cik() -> void:
+	if durum.bolum >= 0:
+		_haritaya_git()
+	else:
+		_menuye_don()
+
+
+func _bastan() -> void:
+	if durum.bolum >= 0:
+		_bolum_baslat(durum.bolum)
+	else:
+		_yeni_oyun()
+
+
+func _bolum_baslat(i: int) -> void:
+	var d := Durum.new()
+	d.rng.randomize()
+	d.bolum_basla(i)
+	_oyunu_ac(d)
+
+
 func _yeni_oyun() -> void:
+	var d := Durum.new()
+	d.rng.randomize()
+	d.basla()
+	_oyunu_ac(d)
+
+
+func _oyunu_ac(d: Durum) -> void:
 	kosu += 1
 	pencereler.clear()
 	ucanlar.clear()
@@ -228,9 +304,7 @@ func _yeni_oyun() -> void:
 	secenekler = []
 	ses.gece("")
 	_tahmin_anahtari = []
-	durum = Durum.new()
-	durum.rng.randomize()
-	durum.basla()
+	durum = d
 	sahne.temizle()
 	hedef_para = durum.para
 	goster_para = durum.para
@@ -241,14 +315,22 @@ func _gun_baslat() -> void:
 	_gec(Asama.GUNDUZ)
 	ses.cal("sabah", 1.0, -4.0)
 	var o: Dictionary = durum.olay()
-	var alt: String = ""
-	match durum.gun:
-		1: alt = "Parçaları binaya sürükle, bu geceye hazırlan"
-		2: alt = "Binadaki parçaları da taşıyabilir ya da satabilirsin"
-		3: alt = "Sel, alt iki katın gücünü düşürür"
-		4: alt = "Deprem, her sütunun zemin katını zorlar"
-	if alt == "":
-		alt = "Büyük fırtına geliyor!" if o.buyuk else "Bu gece: %s" % OLAY_AD[o.tur]
+	var b: int = durum.bolum
+	if b >= 0 and durum.gun == 1:
+		_afis("Bölüm %s" % Bolumler.no(b), Bolumler.BOLUMLER[b].ad)
+		if b == 0:
+			_soyle("Kartları binaya sürükle")
+			mesaj_t = 7.0
+		return
+	var alt: String = ("Büyük " if o.buyuk else "") + "%s geliyor" % OLAY_AD[o.tur]
+	if b == 0 and durum.gun == 2:
+		alt = "Binadaki parçaları taşıyabilir ya da satabilirsin"
+	elif b < 0:
+		match durum.gun:
+			1: alt = "Parçaları binaya sürükle, bu geceye hazırlan"
+			2: alt = "Binadaki parçaları da taşıyabilir ya da satabilirsin"
+			3: alt = "Sel, alt iki katın gücünü düşürür"
+			4: alt = "Deprem, her sütunun zemin katını zorlar"
 	_afis("%d. Gün" % durum.gun if durum.gun < durum.gece_sayisi else "Son Gün", alt)
 
 
@@ -338,7 +420,7 @@ func _geceyi_oyna() -> void:
 			secenekler = durum.guclendirme_sec()
 			ses.cal("sec", 0.8)
 			_gec(Asama.SECIM)
-		"kazandin": _bitir(true, "Binan 10 gece ayakta kaldı")
+		"kazandin": _bitir(true, "Binan %d gece ayakta kaldı" % durum.gece_sayisi)
 		"odasiz": _bitir(false, "Ayakta kiralık yer kalmadı")
 		"borc": _bitir(false, "Taksit %d, paran %d" % [taksit, durum.para])
 
@@ -374,7 +456,10 @@ func _bitir(kazandi: bool, metin: String) -> void:
 	_kaydi_sil()
 	son_kazandi = kazandi
 	son_metin = metin
-	yeni_rekor = durum.puan > Ayar.rekor
+	yeni_yildiz = 0
+	if durum.bolum >= 0 and kazandi:
+		yeni_yildiz = Ilerleme.ekle(durum.bolum, durum.yildizlar())
+	yeni_rekor = durum.bolum < 0 and durum.puan > Ayar.rekor
 	if yeni_rekor:
 		Ayar.rekor = durum.puan
 		Ayar.kaydet()
@@ -389,8 +474,30 @@ func _bitir(kazandi: bool, metin: String) -> void:
 func _tikla(k: String) -> void:
 	ses.cal("tik")
 	match k:
-		"oyna": _yeni_oyun()
-		"devam": _devam_et()
+		"oyna": _bastan()
+		"harita":
+			_pencere_kapat()
+			_kaydet_oyunu()
+			_haritaya_git()
+		"haritaya": _haritaya_git()
+		"cikis_bitti": _cik()
+		"yerime": harita_hedef = Harita.dunya_y(harita_isaret)
+		"devam_bolum": _devam_et(KAYIT_BOLUM)
+		"klasik_devam": _devam_et(KAYIT)
+		"klasik_yeni":
+			if kayit_var():
+				onay_isi = "klasik"
+				_pencere_ac("onay")
+			else:
+				_yeni_oyun()
+		"bolum_oyna":
+			if kayitli_bolum == secili_bolum:
+				_devam_et(KAYIT_BOLUM)
+			elif kayitli_bolum >= 0:
+				onay_isi = "bolum"
+				_pencere_ac("onay")
+			else:
+				_bolum_baslat(secili_bolum)
 		"menu": _menuye_don()
 		"ana_menu":
 			_pencere_kapat()
@@ -399,16 +506,26 @@ func _tikla(k: String) -> void:
 		"disli": _duraklat()
 		"cik": get_tree().quit()
 		"geri_don": _pencere_kapat()
-		"sor_yeni", "sor_rekor":
+		"sor_yeni", "sor_rekor", "sor_ilerleme":
 			onay_isi = k.trim_prefix("sor_")
 			_pencere_ac("onay")
 		"onay_evet":
 			if onay_isi == "rekor":
 				Ayar.rekor = 0
 				_pencere_kapat()
-			else:
-				_kaydi_sil()
+			elif onay_isi == "ilerleme":
+				Ilerleme.sifirla()
+				if kayitli_bolum >= 0:
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(KAYIT_BOLUM))
+					kayitli_bolum = -1
+				harita_isaret = 0.0
+				_pencere_kapat()
+			elif onay_isi == "klasik":
 				_yeni_oyun()
+			elif onay_isi == "bolum":
+				_bolum_baslat(secili_bolum)
+			else:
+				_bastan()
 		"a_titresim":
 			Ayar.titresim = not Ayar.titresim
 			if Ayar.titresim:
@@ -422,6 +539,9 @@ func _tikla(k: String) -> void:
 			durum.yenile()
 			hedef_para = durum.para
 			ses.cal("sec", 1.2, -6.0)
+	if asama == Asama.HARITA and k[0] == "b" and k.substr(1).is_valid_int():
+		secili_bolum = int(k.substr(1))
+		_pencere_ac("bolum")
 	if k.begins_with("p_"):
 		_pencere_ac(k.trim_prefix("p_"))
 	if k.begins_with("a_hiz"):
@@ -442,9 +562,19 @@ func _tikla(k: String) -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
+		var kay: float = e.position.y - fare.y
 		fare = e.position
 		_surgu_ayarla()
 		_aday_surukle()
+		if not is_nan(harita_tut):
+			harita_yol += absf(kay)
+			if harita_yol > 14.0:
+				basili = ""
+				harita_y -= kay
+				harita_hiz = lerpf(harita_hiz, -kay / maxf(0.008, get_process_delta_time()), 0.35)
+	elif e is InputEventMouseButton and asama == Asama.HARITA and pencereler.is_empty() and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		harita_hedef = NAN
+		harita_hiz = -900.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 900.0
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		fare = e.position
 		if e.pressed:
@@ -468,6 +598,11 @@ func _surgu_ayarla() -> void:
 
 func _bas() -> void:
 	basili = ""
+	if asama == Asama.HARITA and pencereler.is_empty():
+		harita_tut = fare.y
+		harita_yol = 0.0
+		harita_hiz = 0.0
+		harita_hedef = NAN
 	for a: Array in surgular:
 		if a[0].grow_individual(24, 24, 24, 24).has_point(fare):
 			tutulan_surgu = a[1]
@@ -498,7 +633,7 @@ func _bas() -> void:
 			return
 	for s in Durum.SUTUN:
 		for kat in durum.bina[s].size():
-			if sahne.hucre(s, kat).has_point(fare):
+			if sahne.hucre(s, kat).has_point(fare) and durum.bina[s][kat].id != "kaya":
 				aday = Vector2i(s, kat)
 				aday_bas = fare
 
@@ -531,6 +666,7 @@ func _sat() -> void:
 
 func _birak() -> void:
 	hizli = false
+	harita_tut = NAN
 	if tutulan_surgu != "":
 		if tutulan_surgu == "efekt":
 			ses.cal("koy")
@@ -563,7 +699,7 @@ func _birak() -> void:
 		else:
 			if s >= 0:
 				ses.cal("hata")
-				_soyle("Bu sütun dolu" if durum.bina[s].size() >= Durum.KAT else "Taşımaya paran yetmiyor")
+				_soyle(_neden_olmaz(s))
 			durum.vazgec()
 		return
 	if suruk < 0:
@@ -573,8 +709,16 @@ func _birak() -> void:
 		hedef_para = durum.para
 	elif s >= 0:
 		ses.cal("hata")
-		_soyle("Bu sütun dolu")
+		_soyle(_neden_olmaz(s))
 	suruk = -1
+
+
+func _neden_olmaz(s: int) -> String:
+	if not durum.acik[s]:
+		return "Bu sütun kapalı"
+	if durum.bina[s].size() >= durum.kat_siniri:
+		return "Bu sütun dolu"
+	return "Paran yetmiyor"
 
 
 func _dusur(s: int) -> void:
@@ -611,8 +755,8 @@ func _satis_alani() -> Rect2:
 func _process(d: float) -> void:
 	# Gece ve sabah parmak basılıyken hızlanır.
 	# Pencere açıkken oyun durur, pencerenin kendisi gerçek zamanla canlanır.
-	var durdu: bool = not pencereler.is_empty() and asama != Asama.MENU
-	Engine.time_scale = 0.0 if durdu else Ayar.HIZLAR[Ayar.hiz] * (2.8 if hizli and gece_mi() else 1.0)
+	var durdu: bool = not pencereler.is_empty() and asama not in [Asama.MENU, Asama.HARITA]
+	Engine.time_scale = 0.0 if durdu else (Ayar.HIZLAR[Ayar.hiz] if asama not in [Asama.MENU, Asama.HARITA] else 1.0) * (2.8 if hizli and gece_mi() else 1.0)
 	var simdi: int = Time.get_ticks_usec()
 	pencere_t += clampf((simdi - _son_us) / 1000000.0, 0.0, 0.1)
 	_son_us = simdi
@@ -623,7 +767,11 @@ func _process(d: float) -> void:
 	asama_t += d
 	afis_t += d
 	mesaj_t -= d
-	sahne.guncelle(d, asama == Asama.GECE, asama_t)
+	sahne.visible = asama != Asama.HARITA
+	if asama == Asama.HARITA:
+		_harita_guncelle(d)
+	else:
+		sahne.guncelle(d, asama == Asama.GECE, asama_t)
 	if absf(goster_para - hedef_para) > 0.5:
 		goster_para = lerpf(goster_para, hedef_para, 1.0 - exp(-d * 6.0))
 	else:
@@ -649,6 +797,26 @@ func _process(d: float) -> void:
 			para_ziplama = 1.0
 	ucanlar = ucanlar.filter(func(u: Dictionary) -> bool: return u.t < (1.0 if u.tur == "para" else 1.8))
 	queue_redraw()
+
+
+func _harita_guncelle(d: float) -> void:
+	# Yeni bölüm açıldıysa işaret kısa bir bekleyişten sonra yürür.
+	var hedef: float = Ilerleme.siradaki()
+	if asama_t > 0.7 and harita_isaret != hedef:
+		var once: int = floori(harita_isaret)
+		harita_isaret = move_toward(harita_isaret, hedef, d * 1.1)
+		if is_equal_approx(harita_isaret, hedef):
+			harita_isaret = hedef
+			ses.cal("sec", 1.2)
+		elif floori(harita_isaret) != once:
+			ses.cal("tik")
+	if is_nan(harita_tut):
+		if not is_nan(harita_hedef):
+			harita_y = lerpf(harita_y, harita_hedef, 1.0 - exp(-d * 4.0))
+		else:
+			harita_y += harita_hiz * d
+			harita_hiz *= exp(-d * 3.5)
+	harita_y = clampf(harita_y, Harita.en_ust() - 60.0, 40.0)
 
 
 func _parcalari_dusur(d: float) -> void:
@@ -681,6 +849,8 @@ func _draw() -> void:
 	surgular.clear()
 	if asama == Asama.MENU:
 		_menuyu_ciz()
+	elif asama == Asama.HARITA:
+		Harita.ciz(self)
 	else:
 		_oyunu_ciz()
 	if not pencereler.is_empty():
@@ -696,6 +866,7 @@ func _oyunu_ciz() -> void:
 	if asama in [Asama.GUNDUZ, Asama.GECE]:
 		_yukleri_ciz(o)
 	_ust_panel(o)
+	_yan_paneller()
 	_alt_panel()
 	if asama == Asama.GUNDUZ:
 		_bilgiyi_ciz(o)
@@ -717,12 +888,19 @@ func _onizleme(o: Dictionary) -> void:
 	var sol: float = sahne.hucre(0, 0).position.x
 	if suruk >= 0 or durum.elde != null:
 		for s in Durum.SUTUN:
-			F.kutu(self, Rect2(sol + s * H + 3, sahne.zemin() - 10 * H, H - 6, 10 * H), Color(1, 1, 1, 0.20 if s == son_sutun else 0.08), 14)
+			if durum.acik[s]:
+				F.kutu(self, Rect2(sol + s * H + 3, sahne.zemin() - durum.kat_siniri * H, H - 6, durum.kat_siniri * H), Color(1, 1, 1, 0.20 if s == son_sutun else 0.08), 14)
+	if durum.kat_siniri < Durum.KAT:
+		var y: float = sahne.zemin() - durum.kat_siniri * H
+		for i in 23:
+			draw_rect(Rect2(sol - 16 + i * 21, y - 2, 12, 4), F.KIRMIZI)
+		F.kutu(self, Rect2(sol - 126, y - 17, 104, 34), Color("b3413f"), 17)
+		F.yaz(self, "En çok %d" % durum.kat_siniri, Rect2(sol - 124, y - 17, 100, 34), 20)
 	var en: int = 0
 	for s: Array in durum.bina:
 		en = maxi(en, s.size())
 	if o.tur == "firtina":
-		for kat in mini(10, en + 1):
+		for kat in mini(durum.kat_siniri, en + 1):
 			var y: float = sahne.hucre(0, kat).get_center().y
 			var dolu: bool = kat < en
 			var a: float = 1.0 if dolu else 0.4
@@ -739,6 +917,14 @@ func _onizleme(o: Dictionary) -> void:
 			var r := Rect2(sol + s * H + 14, sahne.zemin() + 1 + sin(zaman * 9.0 + s) * 1.5, H - 28, 24)
 			F.kutu(self, r, Color("b3413f"), 12)
 			F.yaz(self, "+%d" % Hesap.deprem_yuku(durum.bina, s, o, durum.guc_l), r, 19)
+	elif o.tur == "kar":
+		for s in Durum.SUTUN:
+			if durum.bina[s].is_empty():
+				continue
+			var r := Rect2(sol + s * H + 5, sahne.hucre(s, durum.bina[s].size() - 1).position.y - 36 + sin(zaman * 3.0 + s) * 3.0, H - 10, 28)
+			F.kutu(self, r, Color("3f6ea8"), 14)
+			F.olay_simgesi(self, "kar", 1, r.position + Vector2(17, 14), 8)
+			F.yaz(self, "+%d" % Hesap.kar_yuku(durum.bina, s, o, durum.guc_l), Rect2(r.position + Vector2(26, 0), Vector2(36, 28)), 20)
 	else:
 		var y: float = sahne.zemin() - 2 * H
 		for i in 23:
@@ -771,6 +957,8 @@ func _yukleri_ciz(o: Dictionary) -> void:
 				Parca.ciz(self, p.id, r, 0.0, zaman, p.tohum)
 				draw_rect(r, Color(1, 1, 1, 0.28 + sin(zaman * 4.0) * 0.1))
 				draw_rect(r.grow(-2), F.YESIL if y <= kap else F.KIRMIZI, false, 4.0)
+			if p.id == "kaya":
+				continue
 			if y > kap:
 				_catlak(r, p.tohum + kat, uyari == Vector2i(s, kat))
 			var et := Rect2(r.position + Vector2(12, 49), Vector2(50, 22))
@@ -829,9 +1017,14 @@ func _ust_panel(o: Dictionary) -> void:
 	var y: float = 24 + _ust()
 	var koyu := Color(0.11, 0.14, 0.24, 0.82)
 	F.kutu(self, Rect2(x, y, 170, 60), koyu, 20)
-	F.yaz(self, "Gece %d/%d" % [durum.gun, durum.gece_sayisi], Rect2(x, y - 6, 170, 60), 27)
+	if durum.bolum >= 0:
+		F.kutu(self, Rect2(x + 9, y + 9, 56, 32), Bolumler.BOLGELER[durum.bolge()].renk, 12)
+		F.yaz(self, Bolumler.no(durum.bolum), Rect2(x + 9, y + 9, 56, 32), 23, F.BEYAZ, 0, 800)
+		F.yaz(self, "Gece %d/%d" % [durum.gun, durum.gece_sayisi], Rect2(x + 69, y + 9, 96, 32), 21)
+	else:
+		F.yaz(self, "Gece %d/%d" % [durum.gun, durum.gece_sayisi], Rect2(x, y - 6, 170, 60), 27)
 	for i in durum.gece_sayisi:
-		draw_rect(Rect2(x + 21 + i * 13, y + 46, 10, 4), F.YESIL if i < durum.gun - 1 else (F.SARI if i == durum.gun - 1 else Color(1, 1, 1, 0.2)))
+		draw_rect(Rect2(x + 21 + i * 130.0 / durum.gece_sayisi, y + 46, 130.0 / durum.gece_sayisi - 3, 4), F.YESIL if i < durum.gun - 1 else (F.SARI if i == durum.gun - 1 else Color(1, 1, 1, 0.2)))
 	var pr := Rect2(x + 182, y, 172, 60)
 	F.kutu(self, pr.grow(para_ziplama * 4.0), koyu, 20)
 	F.para(self, pr.position + Vector2(34, 30), 19 + para_ziplama * 3.0)
@@ -873,10 +1066,58 @@ func _beklenen_kira() -> int:
 	return _tahmin
 
 
+## Yalnızca geniş ekranda: solda bölüm hedefleri, sağda alınan güçlendirmeler.
+func _yan_paneller() -> void:
+	if size.x < 1400.0 or asama in [Asama.BITTI, Asama.SECIM]:
+		return
+	var koyu := Color(0.11, 0.14, 0.24, 0.82)
+	var o: float = size.x * 0.5
+	var y: float = 24 + _ust()
+	var sol := Rect2(o - 362 - 370, y, 350, 236)
+	F.kutu(self, sol, koyu, 24)
+	if durum.bolum >= 0:
+		var h: Array[int] = Bolumler.hedefler(durum.bolum)
+		var kira_yeri: int = Hesap.daire_sayisi(durum.bina)
+		F.yaz(self, Bolumler.BOLUMLER[durum.bolum].ad, Rect2(sol.position + Vector2(20, 12), Vector2(310, 40)), 28, F.BEYAZ, -1, 800)
+		F.yaz(self, Bolumler.BOLGELER[durum.bolge()].ad, Rect2(sol.position + Vector2(20, 50), Vector2(310, 28)), 20, F.SOLUK, -1)
+		var satir: Array = [["Geceler", "%d/%d" % [durum.gun - 1, durum.gece_sayisi], false], ["Kiralık yer", "%d/%d" % [kira_yeri, h[0]], kira_yeri >= h[0]],
+			["Kayıp", "%d, en çok %d" % [durum.toplam_kayip, h[1]], durum.toplam_kayip <= h[1]]]
+		for i in 3:
+			var r := Rect2(sol.position + Vector2(20, 90 + i * 45), Vector2(310, 40))
+			F.yildiz(self, r.position + Vector2(13, 20), 13, satir[i][2])
+			F.yaz(self, satir[i][0], Rect2(r.position + Vector2(38, 0), Vector2(150, 40)), 23, F.BEYAZ, -1)
+			F.yaz(self, satir[i][1], r, 23, F.SARI if satir[i][2] else F.SOLUK, 1)
+	else:
+		F.yaz(self, "Klasik mod", Rect2(sol.position + Vector2(20, 12), Vector2(310, 40)), 28, F.BEYAZ, -1, 800)
+		for i in 3:
+			var r := Rect2(sol.position + Vector2(20, 72 + i * 48), Vector2(310, 40))
+			F.yaz(self, ["Puan", "Rekor", "Kiralık yer"][i], r, 24, F.SOLUK, -1)
+			F.yaz(self, str([durum.puan, Ayar.rekor, Hesap.daire_sayisi(durum.bina)][i]), r, 27, F.SARI, 1, 800)
+	var alinan: Array = durum.guc_l.keys()
+	var sag := Rect2(o + 362 + 20, y, 350, 78 + maxi(1, mini(alinan.size(), 8)) * 52)
+	F.kutu(self, sag, koyu, 24)
+	F.yaz(self, "Güçlendirmeler", Rect2(sag.position + Vector2(20, 12), Vector2(310, 40)), 28, F.BEYAZ, -1, 800)
+	if alinan.is_empty():
+		F.yaz(self, "Her sabah bir tane seçersin", Rect2(sag.position + Vector2(20, 64), Vector2(310, 36)), 21, F.SOLUK, -1)
+	for i in mini(alinan.size(), 8):
+		var r := Rect2(sag.position + Vector2(16, 62 + i * 52), Vector2(318, 46))
+		var ad: String = GUC_SIMGE[alinan[i]]
+		F.kutu(self, Rect2(r.position, Vector2(44, 44)), Color("dfe7fb"), 12)
+		if ad == "para":
+			F.para(self, r.position + Vector2(22, 22), 14)
+		elif OLAY_AD.has(ad):
+			F.olay_simgesi(self, ad, 1, r.position + Vector2(22, 22), 12, F.MAVI)
+		else:
+			Parca.ciz(self, ad, Rect2(r.position + Vector2(6, 6), Vector2(32, 32)), 0.0, 0.0, 5)
+		F.yaz(self, Durum.GUCLENDIRMELER[alinan[i]][0], Rect2(r.position + Vector2(56, 0), Vector2(200, 44)), 23, F.BEYAZ, -1)
+		if durum.guc_l[alinan[i]] > 1:
+			F.yaz(self, "×%d" % durum.guc_l[alinan[i]], r, 24, F.SARI, 1, 800)
+
+
 func _alt_panel() -> void:
 	if asama in [Asama.GECE, Asama.SABAH]:
 		var g: Rect2 = _satis_alani()
-		F.yaz(self, "Fırtına sürüyor|Deprem sürüyor|Sular yükseliyor".split("|")[["firtina", "deprem", "sel"].find(durum.olay().tur)] if asama == Asama.GECE else "Kiralar toplanıyor",
+		F.yaz(self, {"firtina": "Fırtına sürüyor", "deprem": "Deprem sürüyor", "sel": "Sular yükseliyor", "kar": "Kar yağıyor"}[durum.olay().tur] if asama == Asama.GECE else "Kiralar toplanıyor",
 			Rect2(g.position + Vector2(0, 70), Vector2(684, 56)), 40, F.BEYAZ, 0, 800)
 		F.yaz(self, "Hızlandırmak için ekrana basılı tut", Rect2(g.position + Vector2(0, 130), Vector2(684, 40)), 25, F.SARI if hizli else F.SOLUK)
 		return
@@ -1016,6 +1257,9 @@ func _secimi_ciz() -> void:
 
 
 func _sonu_ciz() -> void:
+	if durum.bolum >= 0:
+		_bolum_sonu_ciz()
+		return
 	_karart(0.66)
 	var g: float = clampf(asama_t * 2.5, 0.0, 1.0)
 	var r := Rect2(size.x * 0.5 - 290, size.y * 0.5 - 300 + pow(1.0 - g, 3.0) * -700.0, 580, 540)
@@ -1026,7 +1270,42 @@ func _sonu_ciz() -> void:
 	F.yaz(self, str(int(durum.puan * clampf(asama_t - 0.4, 0.0, 1.0))), Rect2(r.position + Vector2(20, 194), Vector2(540, 90)), 78, F.KOYU, 0, 800)
 	F.yaz(self, "Yeni rekor!" if yeni_rekor else "Rekor %d" % Ayar.rekor, Rect2(r.position + Vector2(20, 284), Vector2(540, 38)), 28, Color("d98a10"))
 	_dugme(Rect2(r.position + Vector2(40, 346), Vector2(500, 78)), "Tekrar oyna", Color("ef6a3a"), "oyna", asama_t > 0.6, 34)
-	_dugme(Rect2(r.position + Vector2(40, 442), Vector2(500, 64)), "Ana menü", Color("6474a8"), "menu", asama_t > 0.6, 27)
+	_dugme(Rect2(r.position + Vector2(40, 442), Vector2(500, 64)), "Ana menü", Color("6474a8"), "cikis_bitti", asama_t > 0.6, 27)
+
+
+func _bolum_sonu_ciz() -> void:
+	_karart(0.66)
+	var b: int = durum.bolum
+	var g: float = clampf(asama_t * 2.0, 0.0, 1.0)
+	var r := Rect2(size.x * 0.5 - 300, size.y * 0.5 - 350 + pow(1.0 - g, 3.0) * -800.0, 600, 690)
+	F.kutu(self, r, F.BEYAZ, 34, 14)
+	F.yaz(self, "Bölüm tamam!" if son_kazandi else "Bölüm bitmedi", Rect2(r.position + Vector2(20, 24), Vector2(560, 74)), 60, Color("2fae6d") if son_kazandi else Color("e0454d"), 0, 800)
+	F.yaz(self, "%s  %s" % [Bolumler.no(b), Bolumler.BOLUMLER[b].ad], Rect2(r.position + Vector2(20, 98), Vector2(560, 38)), 28, Color("5b6682"))
+	var kaz: Array[bool] = [false, false, false]
+	if son_kazandi:
+		kaz = durum.yildizlar()
+	for i in 3:
+		var t: float = clampf((asama_t - 0.6 - i * 0.35) * 3.0, 0.0, 1.0)
+		var m: Vector2 = r.position + Vector2(300 + (i - 1) * 130, 206 - (14 if i == 1 else 0))
+		F.yildiz(self, m, 52, false)
+		if kaz[i] and t > 0.0:
+			F.yildiz(self, m, 52 * (1.0 + sin(t * PI) * 0.35) * minf(1.0, t * 2.0), true)
+	if son_kazandi:
+		var yazilar: Array[String] = Bolumler.hedef_yazilari(b)
+		for i in 3:
+			var s := Rect2(r.position + Vector2(56, 290 + i * 46), Vector2(500, 40))
+			F.yildiz(self, s.position + Vector2(8, 20), 14, kaz[i])
+			F.yaz(self, yazilar[i], Rect2(s.position + Vector2(36, 0), Vector2(464, 40)), 25, F.KOYU if kaz[i] else Color("8b95ab"), -1)
+	else:
+		F.yaz(self, son_metin, Rect2(r.position + Vector2(30, 300), Vector2(540, 44)), 29, F.KOYU)
+		F.yaz(self, "%d gecenin %d tanesini atlattın" % [durum.gece_sayisi, durum.gun - 1], Rect2(r.position + Vector2(30, 350), Vector2(540, 40)), 25, Color("5b6682"))
+	var hazir: bool = asama_t > 1.0
+	if son_kazandi:
+		_dugme(Rect2(r.position + Vector2(40, 462), Vector2(520, 84)), "Haritaya devam", Color("ef6a3a"), "haritaya", hazir, 36)
+		_dugme(Rect2(r.position + Vector2(40, 570), Vector2(520, 70)), "Tekrar oyna", Color("6474a8"), "oyna", hazir, 28)
+	else:
+		_dugme(Rect2(r.position + Vector2(40, 462), Vector2(520, 84)), "Tekrar dene", Color("ef6a3a"), "oyna", hazir, 36)
+		_dugme(Rect2(r.position + Vector2(40, 570), Vector2(520, 70)), "Harita", Color("6474a8"), "haritaya", hazir, 28)
 
 
 func _menuyu_ciz() -> void:
@@ -1044,20 +1323,20 @@ func _menuyu_ciz() -> void:
 			x += hw
 	var z: float = sahne.zemin()
 	var o: float = size.x * 0.5
-	if Ayar.rekor > 0:
-		var rr := Rect2(o - 120, y + 262, 240, 46)
-		F.kutu(self, rr, Color(0.11, 0.14, 0.24, 0.6), 23)
-		F.yaz(self, "Rekor %d" % Ayar.rekor, rr, 26, F.SARI)
-	if kayit_var():
-		_dugme(Rect2(o - 300, z + 44, 600, 92), "Devam et", Color("ef6a3a"), "devam", true, 42)
-		_dugme(Rect2(o - 300, z + 154, 292, 74), "Yeni oyun", Color("4a7be8"), "sor_yeni", true, 28)
-		_dugme(Rect2(o + 8, z + 154, 292, 74), "Ayarlar", Color("6474a8"), "p_ayarlar", true, 28)
+	var rr := Rect2(o - 110, y + 262, 220, 48)
+	F.kutu(self, rr, Color(0.11, 0.14, 0.24, 0.62), 24)
+	F.yildiz(self, rr.position + Vector2(38, 24), 16, true)
+	F.yaz(self, "%d / %d" % [Ilerleme.toplam(), Bolumler.sayi() * 3], Rect2(rr.position + Vector2(60, 0), Vector2(140, 48)), 28, F.SARI, 0, 800)
+	var sira: int = Ilerleme.siradaki()
+	if kayitli_bolum >= 0:
+		_dugme(Rect2(o - 300, z + 44, 600, 92), "Devam et  %s" % Bolumler.no(kayitli_bolum), Color("ef6a3a"), "devam_bolum", true, 42)
 	else:
-		_dugme(Rect2(o - 300, z + 44, 600, 92), "Oyna", Color("ef6a3a"), "oyna", true, 46)
-		_dugme(Rect2(o - 300, z + 154, 600, 74), "Ayarlar", Color("6474a8"), "p_ayarlar", true, 28)
-	var pc: bool = OS.has_feature("pc")
-	var w: float = 600.0 if not pc else 442.0
-	_dugme(Rect2(o - 300, z + 246, w * 0.5 - 8, 62), "Nasıl oynanır", Color("46527c"), "p_yardim", true, 24)
-	_dugme(Rect2(o - 300 + w * 0.5 + 8, z + 246, w * 0.5 - 8, 62), "Hakkında", Color("46527c"), "p_hakkinda", true, 24)
-	if pc:
-		_dugme(Rect2(o + 158, z + 246, 142, 62), "Çıkış", Color("46527c"), "cik", true, 24)
+		_dugme(Rect2(o - 300, z + 44, 600, 92), "Oyna  %s" % Bolumler.no(sira), Color("ef6a3a"), "haritaya", true, 44)
+	_dugme(Rect2(o - 300, z + 154, 292, 74), "Harita", Color("4a7be8"), "haritaya", true, 29)
+	_dugme(Rect2(o + 8, z + 154, 292, 74), "Klasik mod", Color("6a55b0"), "p_klasik", true, 29)
+	var alt: Array = [["Ayarlar", "p_ayarlar"], ["Nasıl oynanır", "p_yardim"], ["Hakkında", "p_hakkinda"]]
+	if OS.has_feature("pc"):
+		alt.append(["Çıkış", "cik"])
+	var w: float = (600.0 - 12.0 * (alt.size() - 1)) / alt.size()
+	for i in alt.size():
+		_dugme(Rect2(o - 300 + i * (w + 12), z + 246, w, 62), alt[i][0], Color("46527c"), alt[i][1], true, 23)

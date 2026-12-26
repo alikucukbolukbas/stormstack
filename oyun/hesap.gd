@@ -1,7 +1,7 @@
 extends RefCounted
 ## Yük ve kira kuralları. Ekrandan bağımsızdır, sadece hesap yapar.
 ## bina: 6 sütun, her sütun alttan üste parça listesi.
-## olay: {tur: "firtina" | "deprem" | "sel", yon: 1 soldan / -1 sağdan, guc: int}
+## olay: {tur: "firtina" | "deprem" | "sel" | "kar", yon: 1 soldan / -1 sağdan, guc: int}
 ## guc_l: alınan güçlendirmeler {id: kaç kez}
 
 
@@ -36,11 +36,21 @@ static func deprem_yuku(bina: Array, s: int, olay: Dictionary, guc_l: Dictionary
 	return ek
 
 
+## Kar, sütunun tepesine yığılır ve bütün katlara biner. Tepede çatı varsa yarısı.
+static func kar_yuku(bina: Array, s: int, olay: Dictionary, guc_l: Dictionary) -> int:
+	if bina[s].is_empty():
+		return 0
+	var ek: int = maxi(0, olay.guc - 2 * guc_l.get("isitma", 0))
+	return (ek + 1) >> 1 if bina[s].back().id == "cati" else ek
+
+
 static func olay_yuku(bina: Array, s: int, kat: int, olay: Dictionary, guc_l: Dictionary) -> int:
 	if olay.tur == "firtina" and carpilan_sutun(bina, kat, olay.yon) == s:
 		return ruzgar_yuku(bina, kat, olay, guc_l)
 	if olay.tur == "deprem" and kat == 0:
 		return deprem_yuku(bina, s, olay, guc_l)
+	if olay.tur == "kar":
+		return kar_yuku(bina, s, olay, guc_l)
 	return 0
 
 
@@ -66,7 +76,7 @@ static func kapasite(p: Resource, kat: int, olay: Dictionary, guc_l: Dictionary)
 		"kolon": k += 3 * guc_l.get("beton", 0)
 		"oda", "teras", "dukkan": k += 2 * guc_l.get("duvar", 0)
 		"celik", "perde": k += 4 * guc_l.get("alasim", 0)
-	if kat < 2:
+	if kat < 2 and p.id != "kaya":
 		k -= sel_kaybi(olay, guc_l)
 	return maxi(1, k)
 
@@ -99,6 +109,8 @@ static func kira(bina: Array, s: int, kat: int, guc_l: Dictionary) -> int:
 			return (14 if kat == 0 else p.kira) + 6 * guc_l.get("carsi", 0)
 		"teras":
 			return p.kira + 3 * kat
+		"cati":
+			return 3 if kat > 0 and kat == bina[s].size() - 1 and bina[s][kat - 1].kira > 0 else 0
 		"bahce":
 			var n: int = 0
 			for y: Vector2i in [Vector2i(s - 1, kat), Vector2i(s + 1, kat), Vector2i(s, kat - 1), Vector2i(s, kat + 1)]:

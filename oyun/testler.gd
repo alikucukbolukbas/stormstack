@@ -103,6 +103,42 @@ func _init() -> void:
 	esit([y.bina[2][1].id, y.teklif[0], y.teklif[2].id, y.para], ["oda", null, "perde", 70], "parçalar ve para doğru")
 	esit(Durum.new().kayittan_yukle({}), false, "bozuk kayıt reddedilir")
 
+	# Kar, çatı, kaya
+	var kar := {"tur": "kar", "yon": 1, "guc": 4}
+	b = [[k, o, o], [k, o, P.cati], [P.kaya, o], [], [], []]
+	esit([Hesap.yuk(b, 0, 0, kar, {}), Hesap.yuk(b, 0, 2, kar, {})], [9, 6], "kar bütün katlara biner")
+	esit(Hesap.yuk(b, 1, 0, kar, {}), 6, "çatı karı yarılar")
+	esit(Hesap.yuk(b, 0, 0, kar, {"isitma": 1}), 7, "ısıtmalı çatı karı azaltır")
+	esit(Hesap.kira(b, 1, 2, {}), 3, "çatı kirası")
+	esit(Hesap.kapasite(P.kaya, 0, sel, {}), 99, "kaya selden etkilenmez")
+	# Bölümler
+	var bozuk: Array = []
+	for i in Durum.Bolumler.sayi():
+		d = Durum.new()
+		d.bolum_basla(i)
+		var tamam: bool = d.olaylar.size() == d.gece_sayisi and d.taksitler.size() == d.gece_sayisi and d.guclendirme_sec().size() == 3
+		tamam = tamam and Array(d.havuz).all(func(id: String) -> bool: return P.has(id)) and d.acik.count(true) >= 3
+		y = Durum.new()
+		tamam = tamam and y.kayittan_yukle(d.kayda_cevir()) and y.kayda_cevir() == d.kayda_cevir()
+		if not tamam:
+			bozuk.append(i)
+	esit(bozuk, [], "bütün bölümler açılır ve kaydedilir")
+	d = Durum.new()
+	d.bolum_basla(2)
+	esit([d.konabilir(0, 0), d.konabilir(0, 1)], [false, true], "kapalı sütuna konmaz")
+	d = Durum.new()
+	d.bolum_basla(8)
+	d.teklif = [k, k, k]
+	d.bina[0] = [k, k, k, k]
+	esit(d.konabilir(0, 0), false, "kat sınırı uygulanır")
+
+	d = Durum.new()
+	d.bolum_basla(0)
+	var gereksiz: bool = false
+	for i in 60:
+		gereksiz = gereksiz or "alasim" in d.guclendirme_sec()
+	esit(gereksiz, false, "işe yaramayan güçlendirme önerilmez")
+
 	print("SONUÇ: ", "TÜM TESTLER GEÇTİ" if hata == 0 else "%d HATA" % hata)
 	quit(hata)
 

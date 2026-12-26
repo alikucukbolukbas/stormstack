@@ -1,6 +1,6 @@
 # Stormstack: kurallar
 
-- Izgara 6 sütun x 10 kat. Oyun 10 gece sürer, başlangıç parası 100.
+- Izgara 6 sütun x 10 kat. Harita: 5 bölge, 30 bölüm, her biri 3-7 gece. Klasik mod: 10 gece, başlangıç parası 100.
 - Her gün 3 parça gelir. Yenileme 5 paradır, aynı gün her seferinde 5 artar.
 - Binadaki parça sürüklenerek taşınır ya da satılır. Aldığın gün taşıma bedava, satış tam fiyat. Sonraki günlerde taşıma 5 para, satış liste fiyatının yarısı. Alınan parçanın üstündekiler bir kat iner.
 - Yük = kendi ağırlığı + üstündekiler + afet yükü. Kapasitesini aşan parça üstündekilerle yıkılır, sonra yük yeniden hesaplanır.
@@ -13,6 +13,7 @@
 | --- | --- | --- |
 | Fırtına | Her katta ilk çarptığı parçaya güç + kat - 1. Katta perde varsa yarısı | 3 + gün x 0,4 |
 | Deprem | Her sütunun zemin katına güç + sütundaki kat sayısı - 1. Sütunda perde varsa yarısı | 1 + gün / 2 |
+| Kar | Sütunun bütün katlarına güç kadar yük. Tepede çatı varsa yarısı | bölüme göre |
 | Sel | Alt iki katın kapasitesi güç kadar düşer | 2 + gün / 3 |
 
 1, 2, 5 ve 10. geceler fırtına (5 ve 10 büyük: +2), 3 sel, 4 deprem, kalanlar rastgele.
@@ -41,3 +42,11 @@ Görsel efektler `oyun/sahne.gd` ve `oyun/golge/`, akış ve süreler `oyun/oyun
 - `oyun/studyo_acilis.gd`: Tilechemy'deki Simurg Studio açılışının dikey uyarlaması.
 - `oyun/simge/`: `simge_512` proje simgesi, `simge_192` Android ana simge, `on_432` ve `arka_432` Android uyarlanır simge.
 - `oyun/kurulum.gd`: proje ayarlarını bir kez düzenler (ad, simge, dikey ekran, ana sahne).
+
+## Harita
+
+- Bölümler `oyun/bolumler.gd` içinde: afetler, parçalar, arsa şekli, kat sınırı, hazır bina, taksitler ve yıldız hedefleri.
+- Yeni bölüm eklemek için `BOLUMLER` ve `DENGE` listelerine birer satır ekle, sonra `testler.gd` ve `bolum_botu.gd` çalıştır.
+- Yıldızlar: bölümü bitir, yeterli kiralık yer bırak, az parça kaybet. İlerleme `user://stormstack_ilerleme.cfg`.
+- Harita çizimi `oyun/harita.gd`, bölge manzaraları `oyun/arka_plan.gd`.
+- Yeni parçalar: Çatı (12 para, kapasite 4, karı yarılar, altındaki yer kiralıksa +3), Kaya (taşınmaz, yıkılmaz).

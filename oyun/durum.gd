@@ -2,6 +2,7 @@ extends RefCounted
 ## Oyunun durumu ve gün döngüsü. Ekranla ilgili hiçbir şey bilmez.
 
 const Hesap = preload("res://oyun/hesap.gd")
+const Bolumler = preload("res://oyun/bolumler.gd")
 const PARCALAR: Dictionary = {
 	"kolon": preload("res://oyun/parcalar/kolon.tres"),
 	"oda": preload("res://oyun/parcalar/oda.tres"),
@@ -10,6 +11,8 @@ const PARCALAR: Dictionary = {
 	"bahce": preload("res://oyun/parcalar/bahce.tres"),
 	"celik": preload("res://oyun/parcalar/celik.tres"),
 	"teras": preload("res://oyun/parcalar/teras.tres"),
+	"cati": preload("res://oyun/parcalar/cati.tres"),
+	"kaya": preload("res://oyun/parcalar/kaya.tres"),
 }
 const GUCLENDIRMELER: Dictionary = {
 	"beton": ["Güçlü Beton", "Kolonlar 3 fazla taşır"],
@@ -17,6 +20,7 @@ const GUCLENDIRMELER: Dictionary = {
 	"alasim": ["Özel Alaşım", "Çelik ve perde 4 fazla taşır"],
 	"kalkan": ["Rüzgâr Kalkanı", "Fırtınanın gücü 2 azalır"],
 	"temel": ["Derin Temel", "Deprem ve selin gücü 2 azalır"],
+	"isitma": ["Isıtmalı Çatı", "Karın gücü 2 azalır"],
 	"luks": ["Lüks Daireler", "Her daire 3 fazla kira getirir"],
 	"carsi": ["Çarşı", "Her dükkân 6 fazla kira getirir"],
 	"yesil": ["Yeşil Bina", "Bahçeler komşu başına 2 fazla kazanır"],
@@ -34,6 +38,15 @@ var taksitler: Array[int] = [5, 12, 20, 28, 36, 45, 55, 65, 75, 90]
 var yenileme_fiyati: int = 5
 ## Önceki günlerden kalan parçayı taşıma ücreti. Bugün konan bedava taşınır.
 var tasima_fiyati: int = 5
+
+## -1: klasik mod. Diğerleri haritadaki bölüm.
+var bolum: int = -1
+var kat_siniri: int = KAT
+## Sütun açık mı?
+var acik: Array[bool] = [true, true, true, true, true, true]
+## Dükkânda çıkabilecek parçalar. Boşsa klasik kural (ilk_gun) geçerlidir.
+var havuz: PackedStringArray = []
+var toplam_kayip: int = 0
 
 var gun: int = 1
 var bina: Array = []
@@ -63,6 +76,44 @@ func basla() -> void:
 		olaylar.append(_olay_uret(g))
 	gun = 1
 	_gunu_hazirla()
+
+
+func bolum_basla(i: int) -> void:
+	bolum = i
+	var b: Dictionary = Bolumler.BOLUMLER[i]
+	olaylar = Bolumler.olaylar(i)
+	gece_sayisi = olaylar.size()
+	taksitler = Bolumler.taksitler(i)
+	para = Bolumler.PARA[Bolumler.bolge(i)]
+	kat_siniri = b.get("kat", KAT)
+	havuz = b.parca.split(" ")
+	for o in olaylar:
+		o.yon = 1 if rng.randf() < 0.5 else -1
+	bina.clear()
+	var arsa: String = Bolumler.arsa(i)
+	var hazir: Array = b.get("bina", ["", "", "", "", "", ""])
+	for s in SUTUN:
+		acik[s] = arsa[s] != "0"
+		var sutun: Array = []
+		if arsa[s] == "k":
+			sutun.append(kopya(PARCALAR["kaya"]))
+		for id: String in hazir[s].split(" ", false):
+			sutun.append(kopya(PARCALAR[id]))
+		bina.append(sutun)
+	gun = 1
+	_gunu_hazirla()
+
+
+func bolge() -> int:
+	return 4 if bolum < 0 else Bolumler.bolge(bolum)
+
+
+## [bitirdi, daire hedefi, kayıp hedefi]
+func yildizlar() -> Array[bool]:
+	if bolum < 0:
+		return []
+	var h: Array[int] = Bolumler.hedefler(bolum)
+	return [true, Hesap.daire_sayisi(bina) >= h[0], toplam_kayip <= h[1]]
 
 
 func _olay_uret(g: int) -> Dictionary:
@@ -104,16 +155,16 @@ func _teklif_uret() -> void:
 
 
 func _rastgele_parca() -> Resource:
-	var havuz: Array = PARCALAR.values().filter(func(p: Resource) -> bool: return p.ilk_gun <= gun)
+	var secilir: Array = PARCALAR.values().filter(func(p: Resource) -> bool: return p.id in havuz if not havuz.is_empty() else p.ilk_gun <= gun)
 	var toplam: float = 0.0
-	for p: Resource in havuz:
+	for p: Resource in secilir:
 		toplam += p.sans
 	var zar: float = rng.randf() * toplam
-	for p: Resource in havuz:
+	for p: Resource in secilir:
 		zar -= p.sans
 		if zar <= 0.0:
 			return p
-	return havuz[0]
+	return secilir[0]
 
 
 func fiyat(p: Resource) -> int:
@@ -121,7 +172,7 @@ func fiyat(p: Resource) -> int:
 
 
 func konabilir(i: int, s: int) -> bool:
-	return s >= 0 and s < SUTUN and teklif[i] != null and para >= fiyat(teklif[i]) and bina[s].size() < KAT
+	return s >= 0 and s < SUTUN and teklif[i] != null and para >= fiyat(teklif[i]) and bina[s].size() < kat_siniri and acik[s]
 
 
 ## Dükkân kartından binaya konacak ayrı kopya.
@@ -184,7 +235,7 @@ func eline_al(s: int, kat: int) -> void:
 
 
 func elden_konabilir(s: int) -> bool:
-	return s >= 0 and s < SUTUN and bina[s].size() < KAT and para >= elden_ucret(s)
+	return s >= 0 and s < SUTUN and bina[s].size() < kat_siniri and acik[s] and para >= elden_ucret(s)
 
 
 ## Aynı yere geri koymak bedavadır.
@@ -258,6 +309,7 @@ func sigorta(kayip: int) -> int:
 
 ## "kazandin", "odasiz", "borc" ya da "devam" döndürür. Devam ise ertesi gün hazırdır.
 func sabah(kayip: int) -> String:
+	toplam_kayip += kayip
 	var k: int = Hesap.toplam_kira(bina, guc_l)
 	para += k + sigorta(kayip)
 	puan += k * 10
@@ -277,7 +329,20 @@ func sabah(kayip: int) -> String:
 
 func guclendirme_sec() -> Array:
 	var h: Array = GUCLENDIRMELER.keys()
-	if gun < 3:
+	# İşe yaramayacak olanları gösterme.
+	var turler: Array = olaylar.slice(gun - 1).map(func(o: Dictionary) -> String: return o.tur)
+	for a: Array in [["kalkan", "firtina"], ["isitma", "kar"]]:
+		if a[1] not in turler:
+			h.erase(a[0])
+	if "sel" not in turler and "deprem" not in turler:
+		h.erase("temel")
+	if not havuz.is_empty():
+		for a: Array in [["carsi", "dukkan"], ["yesil", "bahce"]]:
+			if a[1] not in havuz:
+				h.erase(a[0])
+		if "celik" not in havuz and "perde" not in havuz:
+			h.erase("alasim")
+	elif gun < 3:
 		h = h.filter(func(x: String) -> bool: return x not in ["alasim", "carsi", "yesil"])
 	var sonuc: Array = []
 	while sonuc.size() < 3:
@@ -297,7 +362,7 @@ func guclendir(id: String) -> void:
 
 func kayda_cevir() -> Dictionary:
 	return {
-		"surum": 1, "gun": gun, "para": para, "puan": puan, "guc_l": guc_l.duplicate(), "olaylar": olaylar.duplicate(true),
+		"surum": 2, "bolum": bolum, "kayip": toplam_kayip, "gun": gun, "para": para, "puan": puan, "guc_l": guc_l.duplicate(), "olaylar": olaylar.duplicate(true),
 		"yenileme": gunluk_yenileme, "sayac": _sayac, "zar": rng.state,
 		"teklif": teklif.map(func(p: Resource) -> String: return p.id if p != null else ""),
 		"bina": bina.map(func(s: Array) -> Array: return s.map(func(p: Resource) -> Array: return [p.id, p.tohum, p.yeni, p.odenen])),
@@ -306,7 +371,14 @@ func kayda_cevir() -> Dictionary:
 
 ## Kayıt bozuk ya da eski biçimdeyse false döner.
 func kayittan_yukle(k: Dictionary) -> bool:
-	if k.get("surum", 0) != 1 or k.olaylar.size() != gece_sayisi or k.bina.size() != SUTUN or k.gun < 1 or k.gun > gece_sayisi:
+	if k.get("surum", 0) == 1: # haritadan önceki klasik kayıt
+		k = k.merged({"surum": 2, "bolum": -1, "kayip": 0}, true)
+	if k.get("surum", 0) != 2 or k.bolum >= Bolumler.sayi():
+		return false
+	if k.bolum >= 0:
+		bolum_basla(k.bolum)
+	toplam_kayip = k.kayip
+	if k.olaylar.size() != gece_sayisi or k.bina.size() != SUTUN or k.gun < 1 or k.gun > gece_sayisi:
 		return false
 	gun = k.gun
 	para = k.para

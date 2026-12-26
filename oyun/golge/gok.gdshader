@@ -8,6 +8,9 @@ uniform float kapali = 0.0;
 uniform float simsek = 0.0;
 uniform float simsek_x = 360.0;
 uniform float kayma = 0.0;
+uniform vec3 gun_ust : source_color = vec3(0.20, 0.47, 0.80);
+uniform vec3 gun_orta : source_color = vec3(0.56, 0.77, 0.92);
+uniform vec3 gun_alt : source_color = vec3(1.0, 0.87, 0.70);
 uniform vec3 ton : source_color = vec3(0.16, 0.2, 0.34);
 
 float bulut(vec2 p) {
@@ -24,8 +27,8 @@ float rasgele(vec2 p) {
 void fragment() {
 	vec2 px = UV * boyut;
 	float h = clamp(px.y / zemin, 0.0, 1.0);
-	vec3 gunduz = mix(vec3(0.20, 0.47, 0.80), vec3(0.56, 0.77, 0.92), smoothstep(0.0, 0.6, h));
-	gunduz = mix(gunduz, vec3(1.0, 0.87, 0.70), smoothstep(0.45, 1.0, h));
+	vec3 gunduz = mix(gun_ust, gun_orta, smoothstep(0.0, 0.6, h));
+	gunduz = mix(gunduz, gun_alt, smoothstep(0.45, 1.0, h));
 	vec3 karanlik = mix(ton * 0.16, ton, smoothstep(0.0, 1.0, h));
 	vec3 renk = mix(gunduz, karanlik, gece);
 

@@ -61,6 +61,9 @@ func duraklat(d: bool) -> void:
 
 ## tur boşsa afet sesi susar, müzik geri gelir.
 func gece(tur: String) -> void:
+	if tur == "kar":
+		_hedef = {"muzik": 0.12, "firtina": 0.5}
+		return
 	_hedef = {"muzik": 0.5} if tur == "" else {"muzik": 0.08, tur: 0.9}
 	if tur == "firtina":
 		_hedef["yagmur"] = 0.55
