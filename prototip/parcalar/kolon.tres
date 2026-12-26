@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://prototip/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ad = "Kolon"
+fiyat = 10
+agirlik = 1
+kapasite = 8
+kira = 0
+ruzgar_keser = false
+renk = Color(0.56, 0.62, 0.70, 1)
+sans = 0.35

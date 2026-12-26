@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://oyun/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "celik"
+ad = "Çelik"
+fiyat = 22
+agirlik = 1
+kapasite = 15
+kira = 0
+aciklama = "Çok sağlam"
+renk = Color(0.90, 0.48, 0.28, 1)
+sans = 0.7
+ilk_gun = 4

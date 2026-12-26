@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://oyun/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bahce"
+ad = "Bahçe"
+fiyat = 15
+agirlik = 1
+kapasite = 5
+kira = 0
+aciklama = "Komşu başı +4"
+renk = Color(0.36, 0.76, 0.48, 1)
+sans = 0.6
+ilk_gun = 3

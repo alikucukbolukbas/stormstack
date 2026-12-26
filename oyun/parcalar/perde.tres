@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://oyun/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "perde"
+ad = "Perde"
+fiyat = 25
+agirlik = 2
+kapasite = 12
+kira = 0
+aciklama = "Afeti yarılar"
+renk = Color(0.40, 0.55, 0.92, 1)
+sans = 0.8
+ilk_gun = 1

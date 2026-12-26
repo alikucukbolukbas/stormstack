@@ -1,0 +1,6 @@
+- Godot 4.7, GDScript, tipli değişkenler kullan.
+- Yük hesabı arayüzden ayrı, kendi dosyasında dursun.
+- Fizik motoru kullanma.
+- Git worktree açma, normal branch kullan. Godot bu klasörde açık.
+- Parça değerleri kodun içinde değil, Resource dosyalarında olsun.
+- Benimle Türkçe konuş, her adımı nasıl test edeceğimi söyle.

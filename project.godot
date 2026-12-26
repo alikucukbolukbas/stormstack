@@ -10,16 +10,19 @@ config_version=5
 
 [application]
 
-config/name="ayakta-kal"
-run/main_scene="res://scenes/opening/opening.tscn"
+config/name="Stormstack"
+run/main_scene="res://oyun/oyun.tscn"
 config/features=PackedStringArray("4.7")
-config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.02, 0.01, 0.025, 1)
+boot_splash/show_image=false
+config/icon="res://oyun/simge/simge_512.png"
 
 [autoload]
 
 SceneLoader="*res://addons/maaacks_scene_loader/base/nodes/autoloads/scene_loader/scene_loader.tscn"
 MusicController="*res://addons/maaacks_music_controller/base/scenes/autoloads/music_controller.tscn"
 UISoundController="*res://addons/maaacks_ui_sound_controller/base/scenes/autoloads/ui_sound_controller.tscn"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [clean_copy_examples]
 
@@ -31,12 +34,17 @@ copy_path="res://"
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=495
+window/size/window_height_override=880
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/maaacks_game_template/plugin.cfg", "res://addons/maaacks_music_controller/plugin.cfg", "res://addons/maaacks_scene_loader/plugin.cfg", "res://addons/maaacks_ui_sound_controller/plugin.cfg", "res://addons/plugin_updater/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/maaacks_game_template/plugin.cfg", "res://addons/maaacks_music_controller/plugin.cfg", "res://addons/maaacks_scene_loader/plugin.cfg", "res://addons/maaacks_ui_sound_controller/plugin.cfg", "res://addons/plugin_updater/plugin.cfg")
 
 [gui]
 

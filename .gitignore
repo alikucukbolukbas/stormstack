@@ -30,3 +30,10 @@ Exports/
 # Plugin specific
 addons/script-ide/
 addons/ef_ds_uids/
+
+# Android build and signing
+android/
+*.apk
+*.aab
+*.keystore
+*.jks

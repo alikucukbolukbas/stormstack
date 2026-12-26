@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://oyun/parca_verisi.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "dukkan"
+ad = "Dükkân"
+fiyat = 30
+agirlik = 3
+kapasite = 9
+kira = 5
+aciklama = "Zeminde +14"
+renk = Color(0.93, 0.36, 0.45, 1)
+sans = 0.6
+ilk_gun = 3
