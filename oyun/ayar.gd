@@ -1,6 +1,7 @@
 extends RefCounted
 ## Kalıcı ayarlar ve ses kanalları. Kanal adları (Music, SFX) Maaack şablonuyla aynıdır.
 
+const Dil = preload("res://oyun/dil.gd")
 const DOSYA: String = "user://stormstack_ayar.cfg"
 const HIZLAR: Array[float] = [0.75, 1.0, 1.5]
 const HIZ_AD: Array[String] = ["Sakin", "Normal", "Hızlı"]
@@ -11,6 +12,7 @@ static var titresim: bool = true
 static var sarsinti: bool = true
 static var hiz: int = 1
 static var rekor: int = 0
+static var dil: String = ""   # boş: cihazın dili
 
 
 static func yukle() -> void:
@@ -22,6 +24,7 @@ static func yukle() -> void:
 		sarsinti = k.get_value("ayar", "sarsinti", true)
 		hiz = clampi(k.get_value("ayar", "hiz", 1), 0, 2)
 		rekor = k.get_value("ayar", "rekor", 0)
+		dil = k.get_value("ayar", "dil", "")
 	elif k.load("user://ayakta_kal.cfg") == OK:
 		rekor = k.get_value("oyun", "rekor", 0) # eski sürümden
 	uygula()
@@ -29,12 +32,13 @@ static func yukle() -> void:
 
 static func kaydet() -> void:
 	var k := ConfigFile.new()
-	for a: Array in [["muzik", muzik], ["efekt", efekt], ["titresim", titresim], ["sarsinti", sarsinti], ["hiz", hiz], ["rekor", rekor]]:
+	for a: Array in [["muzik", muzik], ["efekt", efekt], ["titresim", titresim], ["sarsinti", sarsinti], ["hiz", hiz], ["rekor", rekor], ["dil", dil]]:
 		k.set_value("ayar", a[0], a[1])
 	k.save(DOSYA)
 
 
 static func uygula() -> void:
+	Dil.ayarla(dil)
 	for a: Array in [["Music", muzik], ["SFX", efekt]]:
 		var i: int = AudioServer.get_bus_index(a[0])
 		if i < 0:

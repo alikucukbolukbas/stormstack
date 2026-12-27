@@ -7,6 +7,7 @@ extends Control
 
 signal bitti
 
+const Dil = preload("res://oyun/dil.gd")
 const F = preload("res://oyun/firca.gd")
 const SES = preload("res://oyun/ses/simurg.wav")
 const SURE := 6.0
@@ -277,4 +278,4 @@ func _yazi(ca: float) -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(640, 618), Vector2(646, 624), Vector2(640, 630), Vector2(634, 624)]), Color(ALTIN, alt_k * ca))
 	var sunar_k := _yumusak(3.8, 4.4, _t)
 	if sunar_k > 0.0:
-		draw_string(f, Vector2(0, 705), "sunar", HORIZONTAL_ALIGNMENT_CENTER, 1280, 26, Color(1, 1, 1, 0.55 * sunar_k * ca))
+		draw_string(f, Vector2(0, 705), Dil.c("sunar"), HORIZONTAL_ALIGNMENT_CENTER, 1280, 26, Color(1, 1, 1, 0.55 * sunar_k * ca))

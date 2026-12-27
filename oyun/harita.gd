@@ -1,6 +1,7 @@
 extends RefCounted
 ## Bölüm haritası. Aşağıdan yukarı doğru beş bölge. Kaydırma ve dokunma oyun.gd içindedir.
 
+const Dil = preload("res://oyun/dil.gd")
 const F = preload("res://oyun/firca.gd")
 const Parca = preload("res://oyun/parca_cizim.gd")
 const Arka = preload("res://oyun/arka_plan.gd")
@@ -211,7 +212,7 @@ static func _tabela(o: Control, b: int) -> void:
 	var r := Rect2(o.size.x * 0.5 - 215, y - 42, 430, 84)
 	var renk: Color = Bolumler.BOLGELER[b].renk if acik else Color("6a7186")
 	F.kutu(o, r, renk, 24, 8, 4, Color(1, 1, 1, 0.75))
-	F.yaz(o, "%d. Bölge" % (b + 1), Rect2(r.position + Vector2(0, 8), Vector2(430, 26)), 20, Color(1, 1, 1, 0.8))
+	F.yaz(o, Dil.c("%d. Bölge") % (b + 1), Rect2(r.position + Vector2(0, 8), Vector2(430, 26)), 20, Color(1, 1, 1, 0.8))
 	F.yaz(o, Bolumler.BOLGELER[b].ad, Rect2(r.position + Vector2(66, 32), Vector2(298, 44)), 34, F.BEYAZ, 0, 800)
 	if acik:
 		F.olay_simgesi(o, Bolumler.BOLGELER[b].afet, 1, r.position + Vector2(40, 42), 17, Color(1, 1, 1, 0.9))
@@ -268,7 +269,7 @@ static func _isaret(o: Control) -> void:
 	F.kutu(o, Rect2(i - Vector2(28, 28), Vector2(56, 52)), Color("fff1dc"), 13)
 	Parca.ciz(o, "oda", Rect2(i - Vector2(22, 25), Vector2(44, 44)), 0.0, o.zaman, 5)
 	if absf(o.harita_isaret - roundf(o.harita_isaret)) < 0.02:
-		var e := Rect2(i.x + (42 if yan > 0 else -42 - 142), i.y - 24, 142, 42)
+		var e := Rect2(i.x + (42 if yan > 0 else -42 - 168), i.y - 24, 168, 42)
 		F.kutu(o, e, Color(0.11, 0.14, 0.24, 0.92), 21, 4)
 		F.yaz(o, "Buradasın", e, 25, F.BEYAZ, 0, 800)
 
@@ -284,7 +285,7 @@ static func _ust_cubuk(o: Control) -> void:
 	o.tiklar.append([g.grow(8), "menu"])
 	var b: int = bakilan_bolge(o)
 	F.yaz(o, Bolumler.BOLGELER[b].ad, Rect2(x - 200, 16 + u, 400, 48), 36, F.BEYAZ, 0, 800)
-	F.yaz(o, "Bölge %d / %d" % [b + 1, Bolumler.BOLGELER.size()], Rect2(x - 200, 60 + u, 400, 30), 22, F.SOLUK)
+	F.yaz(o, Dil.c("Bölge %d / %d") % [b + 1, Bolumler.BOLGELER.size()], Rect2(x - 200, 60 + u, 400, 30), 22, F.SOLUK)
 	F.yildiz(o, Vector2(x + 236, 54 + u), 18, true)
 	F.yaz(o, "%d/%d" % [Ilerleme.toplam(), Bolumler.sayi() * 3], Rect2(x + 258, 30 + u, 84, 48), 27, F.SARI, -1, 800)
 
@@ -295,7 +296,7 @@ static func _alt_cubuk(o: Control) -> void:
 	o.draw_rect(Rect2(0, y, o.size.x, 150), Color(0.11, 0.14, 0.24, 0.94))
 	var i: int = Ilerleme.siradaki()
 	F.yaz(o, "Sıradaki bölüm" if Ilerleme.yildiz[i] == 0 else "Harita tamamlandı!", Rect2(x - 326, y + 22, 360, 30), 22, F.SOLUK, -1)
-	F.yaz(o, "%s  %s" % [Bolumler.no(i), Bolumler.BOLUMLER[i].ad], Rect2(x - 326, y + 52, 380, 46), 36, F.BEYAZ, -1, 800)
+	F.yaz(o, "%s  %s" % [Bolumler.no(i), Dil.c(Bolumler.BOLUMLER[i].ad)], Rect2(x - 326, y + 52, 380, 46), 36, F.BEYAZ, -1, 800)
 	o._dugme(Rect2(x + 84, y + 26, 258, 80), "Oyna", Color("ef6a3a"), "b%d" % i, true, 36)
 	# Uzaklaşınca geri dönüş
 	var uzak: float = dunya_y(o.harita_isaret) - o.harita_y

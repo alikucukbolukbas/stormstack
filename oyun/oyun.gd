@@ -9,6 +9,7 @@ const Parca = preload("res://oyun/parca_cizim.gd")
 const Bolumler = preload("res://oyun/bolumler.gd")
 const Ilerleme = preload("res://oyun/ilerleme.gd")
 const Harita = preload("res://oyun/harita.gd")
+const Dil = preload("res://oyun/dil.gd")
 const Ayar = preload("res://oyun/ayar.gd")
 const Pencere = preload("res://oyun/pencereler.gd")
 const Acilis = preload("res://oyun/studyo_acilis.gd")
@@ -317,12 +318,12 @@ func _gun_baslat() -> void:
 	var o: Dictionary = durum.olay()
 	var b: int = durum.bolum
 	if b >= 0 and durum.gun == 1:
-		_afis("Bölüm %s" % Bolumler.no(b), Bolumler.BOLUMLER[b].ad)
+		_afis(Dil.c("Bölüm %s") % Bolumler.no(b), Bolumler.BOLUMLER[b].ad)
 		if b == 0:
 			_soyle("Kartları binaya sürükle")
 			mesaj_t = 7.0
 		return
-	var alt: String = ("Büyük " if o.buyuk else "") + "%s geliyor" % OLAY_AD[o.tur]
+	var alt: String = Dil.c("%s geliyor") % olay_adi(o)
 	if b == 0 and durum.gun == 2:
 		alt = "Binadaki parçaları taşıyabilir ya da satabilirsin"
 	elif b < 0:
@@ -331,7 +332,11 @@ func _gun_baslat() -> void:
 			2: alt = "Binadaki parçaları da taşıyabilir ya da satabilirsin"
 			3: alt = "Sel, alt iki katın gücünü düşürür"
 			4: alt = "Deprem, her sütunun zemin katını zorlar"
-	_afis("%d. Gün" % durum.gun if durum.gun < durum.gece_sayisi else "Son Gün", alt)
+	_afis(Dil.c("%d. Gün") % durum.gun if durum.gun < durum.gece_sayisi else "Son Gün", alt)
+
+
+static func olay_adi(o: Dictionary) -> String:
+	return Dil.c("Büyük %s") % Dil.c(OLAY_AD[o.tur]) if o.buyuk else Dil.c(OLAY_AD[o.tur])
 
 
 func _afis(a: String, alt: String) -> void:
@@ -355,7 +360,7 @@ func _geceyi_oyna() -> void:
 	_gec(Asama.GECE)
 	var o: Dictionary = durum.olay()
 	ses.gece(o.tur)
-	_afis(("Büyük " if o.buyuk else "") + OLAY_AD[o.tur], "Dayan!")
+	_afis(olay_adi(o), "Dayan!")
 	# Afet yavaş yavaş güçlenir
 	await _bekle(3.0)
 	if kosu != bu:
@@ -399,7 +404,7 @@ func _geceyi_oyna() -> void:
 	if kosu != bu:
 		return
 	ses.gece("")
-	_soyle("Bina dayandı!" if kayip == 0 else "%d parça yıkıldı" % kayip)
+	_soyle("Bina dayandı!" if kayip == 0 else Dil.c("%d parça yıkıldı") % kayip)
 	_gec(Asama.SABAH)
 	await _bekle(2.2)
 	if kosu != bu:
@@ -411,7 +416,7 @@ func _geceyi_oyna() -> void:
 	var sonuc: String = durum.sabah(kayip)
 	hedef_para = durum.para
 	if sonuc in ["devam", "kazandin"]:
-		_ucan("Taksit −%d" % taksit, Vector2(size.x * 0.5, 230 + _ust()), F.KIRMIZI)
+		_ucan(Dil.c("Taksit −%d") % taksit, Vector2(size.x * 0.5, 230 + _ust()), F.KIRMIZI)
 	await _bekle(1.7)
 	if kosu != bu:
 		return
@@ -420,9 +425,9 @@ func _geceyi_oyna() -> void:
 			secenekler = durum.guclendirme_sec()
 			ses.cal("sec", 0.8)
 			_gec(Asama.SECIM)
-		"kazandin": _bitir(true, "Binan %d gece ayakta kaldı" % durum.gece_sayisi)
+		"kazandin": _bitir(true, Dil.c("Binan %d gece ayakta kaldı") % durum.gece_sayisi)
 		"odasiz": _bitir(false, "Ayakta kiralık yer kalmadı")
-		"borc": _bitir(false, "Taksit %d, paran %d" % [taksit, durum.para])
+		"borc": _bitir(false, Dil.c("Taksit %d, paran %d") % [taksit, durum.para])
 
 
 func _kiralari_topla(kayip: int) -> void:
@@ -446,7 +451,7 @@ func _kiralari_topla(kayip: int) -> void:
 	var sg: int = durum.sigorta(kayip)
 	if sg > 0:
 		hedef_para += sg
-		_ucan("Sigorta +%d" % sg, Vector2(size.x * 0.5, 230), F.YESIL)
+		_ucan(Dil.c("Sigorta +%d") % sg, Vector2(size.x * 0.5, 230), F.YESIL)
 	await _bekle(1.4)
 	if kosu != bu:
 		return
@@ -544,6 +549,10 @@ func _tikla(k: String) -> void:
 		_pencere_ac("bolum")
 	if k.begins_with("p_"):
 		_pencere_ac(k.trim_prefix("p_"))
+	if k.begins_with("dil_"):
+		Ayar.dil = k.trim_prefix("dil_")
+		Ayar.uygula()
+		Ayar.kaydet()
 	if k.begins_with("a_hiz"):
 		Ayar.hiz = int(k.right(1))
 	if k == "sat" and bilgi.x >= 0:
@@ -895,7 +904,7 @@ func _onizleme(o: Dictionary) -> void:
 		for i in 23:
 			draw_rect(Rect2(sol - 16 + i * 21, y - 2, 12, 4), F.KIRMIZI)
 		F.kutu(self, Rect2(sol - 126, y - 17, 104, 34), Color("b3413f"), 17)
-		F.yaz(self, "En çok %d" % durum.kat_siniri, Rect2(sol - 124, y - 17, 100, 34), 20)
+		F.yaz(self, Dil.c("En çok %d") % durum.kat_siniri, Rect2(sol - 124, y - 17, 100, 34), 20)
 	var en: int = 0
 	for s: Array in durum.bina:
 		en = maxi(en, s.size())
@@ -930,7 +939,7 @@ func _onizleme(o: Dictionary) -> void:
 		for i in 23:
 			draw_rect(Rect2(sol - 16 + i * 21, y - 1.5, 12, 3), Color("1f6fa8"))
 		F.kutu(self, Rect2(sol + 6 * H + 14, y - 16, 104, 32), Color("1f6fa8"), 16)
-		F.yaz(self, "gücü −%d" % Hesap.sel_kaybi(o, durum.guc_l), Rect2(sol + 6 * H + 14, y - 16, 104, 32), 20)
+		F.yaz(self, Dil.c("gücü −%d") % Hesap.sel_kaybi(o, durum.guc_l), Rect2(sol + 6 * H + 14, y - 16, 104, 32), 20)
 
 
 ## Kutuların yük etiketleri, çatlaklar ve bırakılacak yerin önizlemesi.
@@ -1020,9 +1029,9 @@ func _ust_panel(o: Dictionary) -> void:
 	if durum.bolum >= 0:
 		F.kutu(self, Rect2(x + 9, y + 9, 56, 32), Bolumler.BOLGELER[durum.bolge()].renk, 12)
 		F.yaz(self, Bolumler.no(durum.bolum), Rect2(x + 9, y + 9, 56, 32), 23, F.BEYAZ, 0, 800)
-		F.yaz(self, "Gece %d/%d" % [durum.gun, durum.gece_sayisi], Rect2(x + 69, y + 9, 96, 32), 21)
+		F.yaz(self, Dil.c("Gece %d/%d") % [durum.gun, durum.gece_sayisi], Rect2(x + 69, y + 9, 96, 32), 21)
 	else:
-		F.yaz(self, "Gece %d/%d" % [durum.gun, durum.gece_sayisi], Rect2(x, y - 6, 170, 60), 27)
+		F.yaz(self, Dil.c("Gece %d/%d") % [durum.gun, durum.gece_sayisi], Rect2(x, y - 6, 170, 60), 27)
 	for i in durum.gece_sayisi:
 		draw_rect(Rect2(x + 21 + i * 130.0 / durum.gece_sayisi, y + 46, 130.0 / durum.gece_sayisi - 3, 4), F.YESIL if i < durum.gun - 1 else (F.SARI if i == durum.gun - 1 else Color(1, 1, 1, 0.2)))
 	var pr := Rect2(x + 182, y, 172, 60)
@@ -1033,21 +1042,21 @@ func _ust_panel(o: Dictionary) -> void:
 	var yeter: bool = durum.para + kira >= durum.taksit() or asama != Asama.GUNDUZ
 	var sr := Rect2(x + 366, y, 246, 60)
 	F.kutu(self, sr, koyu if yeter else Color("8f2f3f"), 20)
-	F.yaz(self, "Kira +%d" % kira, Rect2(sr.position + Vector2(14, 2), Vector2(218, 28)), 22, F.YESIL, -1)
-	F.yaz(self, "Taksit −%d" % durum.taksit(), Rect2(sr.position + Vector2(14, 29), Vector2(218, 28)), 22, Color("ff9ea1") if yeter else F.BEYAZ, -1)
+	F.yaz(self, Dil.c("Kira +%d") % kira, Rect2(sr.position + Vector2(14, 2), Vector2(218, 28)), 22, F.YESIL, -1)
+	F.yaz(self, Dil.c("Taksit −%d") % durum.taksit(), Rect2(sr.position + Vector2(14, 29), Vector2(218, 28)), 22, Color("ff9ea1") if yeter else F.BEYAZ, -1)
 	_disli_dugmesi()
 	# Afet tahmini
 	var er := Rect2(x, y + 70, 460, 48)
 	F.kutu(self, er, Color("c2404a") if o.buyuk else Color("33406b"), 18)
 	F.olay_simgesi(self, o.tur, o.yon, er.position + Vector2(32, 25), 15, F.SARI)
-	var metin: String = "Bu gece: %s%s, gücü %d" % ["Büyük " if o.buyuk else "", OLAY_AD[o.tur], o.guc]
+	var metin: String = Dil.c("Bu gece: %s, gücü %d") % [olay_adi(o), o.guc]
 	F.yaz(self, metin, Rect2(er.position + Vector2(60, 0), Vector2(390, 48)), 24, F.BEYAZ, -1)
 	if durum.gun < durum.gece_sayisi:
 		var yr := Rect2(x + 470, y + 70, 214, 48)
 		var yo: Dictionary = durum.olaylar[durum.gun]
 		F.kutu(self, yr, koyu, 18)
 		F.olay_simgesi(self, yo.tur, yo.yon, yr.position + Vector2(28, 25), 12, F.SOLUK)
-		F.yaz(self, "Yarın: %s" % OLAY_AD[yo.tur], Rect2(yr.position + Vector2(50, 0), Vector2(156, 48)), 20, F.SOLUK, -1)
+		F.yaz(self, Dil.c("Yarın: %s") % Dil.c(OLAY_AD[yo.tur]), Rect2(yr.position + Vector2(50, 0), Vector2(156, 48)), 20, F.SOLUK, -1)
 	if mesaj_t > 0.0:
 		var a: float = minf(1.0, mesaj_t * 3.0)
 		var mr := Rect2(size.x * 0.5 - 170, y + 130, 340, 46)
@@ -1081,7 +1090,7 @@ func _yan_paneller() -> void:
 		F.yaz(self, Bolumler.BOLUMLER[durum.bolum].ad, Rect2(sol.position + Vector2(20, 12), Vector2(310, 40)), 28, F.BEYAZ, -1, 800)
 		F.yaz(self, Bolumler.BOLGELER[durum.bolge()].ad, Rect2(sol.position + Vector2(20, 50), Vector2(310, 28)), 20, F.SOLUK, -1)
 		var satir: Array = [["Geceler", "%d/%d" % [durum.gun - 1, durum.gece_sayisi], false], ["Kiralık yer", "%d/%d" % [kira_yeri, h[0]], kira_yeri >= h[0]],
-			["Kayıp", "%d, en çok %d" % [durum.toplam_kayip, h[1]], durum.toplam_kayip <= h[1]]]
+			["Kayıp", Dil.c("%d, en çok %d") % [durum.toplam_kayip, h[1]], durum.toplam_kayip <= h[1]]]
 		for i in 3:
 			var r := Rect2(sol.position + Vector2(20, 90 + i * 45), Vector2(310, 40))
 			F.yildiz(self, r.position + Vector2(13, 20), 13, satir[i][2])
@@ -1126,8 +1135,8 @@ func _alt_panel() -> void:
 		var ustunde: bool = g.has_point(fare)
 		F.kutu(self, g, Color("c23b46") if ustunde else Color("54303f"), 26, 0, 3, Color("ff8a8f"))
 		F.para(self, g.position + Vector2(342, 74), 34 + (4 if ustunde else 0))
-		F.yaz(self, "Sat: +%d" % durum.satis_fiyati(durum.elde), Rect2(g.position + Vector2(0, 118), Vector2(684, 62)), 48, F.BEYAZ, 0, 800)
-		F.yaz(self, "Bugün aldığın parça: tam fiyat, taşıması bedava" if durum.elde.yeni else "Eski parça: yarı fiyat, taşıması %d para" % durum.tasima_fiyati, Rect2(g.position + Vector2(0, 184), Vector2(684, 40)), 24, Color("ffd5d7"))
+		F.yaz(self, Dil.c("Sat: +%d") % durum.satis_fiyati(durum.elde), Rect2(g.position + Vector2(0, 118), Vector2(684, 62)), 48, F.BEYAZ, 0, 800)
+		F.yaz(self, "Bugün aldığın parça: tam fiyat, taşıması bedava" if durum.elde.yeni else Dil.c("Eski parça: yarı fiyat, taşıması %d para") % durum.tasima_fiyati, Rect2(g.position + Vector2(0, 184), Vector2(684, 40)), 24, Color("ffd5d7"))
 		return
 	for i in 3:
 		var r: Rect2 = _kart(i)
@@ -1148,12 +1157,12 @@ func _alt_panel() -> void:
 		F.para(self, r.position + Vector2(134, 76), 16)
 		F.yaz(self, str(durum.fiyat(p)), Rect2(r.position + Vector2(152, 56), Vector2(50, 40)), 31, F.KOYU if yeter else F.KIRMIZI, -1, 800)
 		F.yaz(self, p.aciklama, Rect2(r.position + Vector2(8, 106), Vector2(204, 32)), 22, p.renk.darkened(0.45), 0, 800)
-		F.yaz(self, "Taşır %d   Ağırlık %d" % [Hesap.kapasite(p, 9, durum.olay(), durum.guc_l), p.agirlik], Rect2(r.position + Vector2(8, 137), Vector2(204, 28)), 19, Color("5b6682"))
+		F.yaz(self, Dil.c("Taşır %d   Ağırlık %d") % [Hesap.kapasite(p, 9, durum.olay(), durum.guc_l), p.agirlik], Rect2(r.position + Vector2(8, 137), Vector2(204, 28)), 19, Color("5b6682"))
 	var x: float = size.x * 0.5 - 342
 	var y: float = sahne.zemin() + 218
 	var gun: bool = asama == Asama.GUNDUZ
 	_dugme(Rect2(x, y, 132, 72), "Geri al", Color("6474a8"), "geri", gun and durum.geri_alinabilir(), 24)
-	_dugme(Rect2(x + 144, y, 176, 72), "Yenile −%d" % durum.yenileme_ucreti(), Color("4a7be8"), "yenile", gun and durum.para >= durum.yenileme_ucreti(), 24)
+	_dugme(Rect2(x + 144, y, 176, 72), Dil.c("Yenile −%d") % durum.yenileme_ucreti(), Color("4a7be8"), "yenile", gun and durum.para >= durum.yenileme_ucreti(), 24)
 	_dugme(Rect2(x + 332, y, 352, 72), "Geceyi başlat" if gun else "...", Color("ef6a3a"), "gece", gun, 32)
 
 
@@ -1193,7 +1202,7 @@ func _bilgiyi_ciz(o: Dictionary) -> void:
 		F.yaz(self, satir[i][0], s, 21, Color("5b6682"), -1)
 		F.yaz(self, str(satir[i][1]), s, 23, F.KOYU, 1, 800)
 	var y2: float = r.end.y - 96
-	_dugme(Rect2(r.position.x + 14, y2, 222, 48), "Sat +%d" % durum.satis_fiyati(p), Color("d9505a"), "sat", true, 24)
+	_dugme(Rect2(r.position.x + 14, y2, 222, 48), Dil.c("Sat +%d") % durum.satis_fiyati(p), Color("d9505a"), "sat", true, 24)
 	F.yaz(self, "Taşımak için sürükle", Rect2(r.position.x + 14, y2 + 58, 222, 30), 19, Color("5b6682"))
 
 
@@ -1268,7 +1277,7 @@ func _sonu_ciz() -> void:
 	F.yaz(self, son_metin, Rect2(r.position + Vector2(20, 108), Vector2(540, 40)), 26, Color("5b6682"))
 	F.yaz(self, "Puan", Rect2(r.position + Vector2(20, 168), Vector2(540, 32)), 24, Color("5b6682"))
 	F.yaz(self, str(int(durum.puan * clampf(asama_t - 0.4, 0.0, 1.0))), Rect2(r.position + Vector2(20, 194), Vector2(540, 90)), 78, F.KOYU, 0, 800)
-	F.yaz(self, "Yeni rekor!" if yeni_rekor else "Rekor %d" % Ayar.rekor, Rect2(r.position + Vector2(20, 284), Vector2(540, 38)), 28, Color("d98a10"))
+	F.yaz(self, "Yeni rekor!" if yeni_rekor else Dil.c("Rekor %d") % Ayar.rekor, Rect2(r.position + Vector2(20, 284), Vector2(540, 38)), 28, Color("d98a10"))
 	_dugme(Rect2(r.position + Vector2(40, 346), Vector2(500, 78)), "Tekrar oyna", Color("ef6a3a"), "oyna", asama_t > 0.6, 34)
 	_dugme(Rect2(r.position + Vector2(40, 442), Vector2(500, 64)), "Ana menü", Color("6474a8"), "cikis_bitti", asama_t > 0.6, 27)
 
@@ -1280,7 +1289,7 @@ func _bolum_sonu_ciz() -> void:
 	var r := Rect2(size.x * 0.5 - 300, size.y * 0.5 - 350 + pow(1.0 - g, 3.0) * -800.0, 600, 690)
 	F.kutu(self, r, F.BEYAZ, 34, 14)
 	F.yaz(self, "Bölüm tamam!" if son_kazandi else "Bölüm bitmedi", Rect2(r.position + Vector2(20, 24), Vector2(560, 74)), 60, Color("2fae6d") if son_kazandi else Color("e0454d"), 0, 800)
-	F.yaz(self, "%s  %s" % [Bolumler.no(b), Bolumler.BOLUMLER[b].ad], Rect2(r.position + Vector2(20, 98), Vector2(560, 38)), 28, Color("5b6682"))
+	F.yaz(self, "%s  %s" % [Bolumler.no(b), Dil.c(Bolumler.BOLUMLER[b].ad)], Rect2(r.position + Vector2(20, 98), Vector2(560, 38)), 28, Color("5b6682"))
 	var kaz: Array[bool] = [false, false, false]
 	if son_kazandi:
 		kaz = durum.yildizlar()
@@ -1298,7 +1307,7 @@ func _bolum_sonu_ciz() -> void:
 			F.yaz(self, yazilar[i], Rect2(s.position + Vector2(36, 0), Vector2(464, 40)), 25, F.KOYU if kaz[i] else Color("8b95ab"), -1)
 	else:
 		F.yaz(self, son_metin, Rect2(r.position + Vector2(30, 300), Vector2(540, 44)), 29, F.KOYU)
-		F.yaz(self, "%d gecenin %d tanesini atlattın" % [durum.gece_sayisi, durum.gun - 1], Rect2(r.position + Vector2(30, 350), Vector2(540, 40)), 25, Color("5b6682"))
+		F.yaz(self, Dil.c("%d gecenin %d tanesini atlattın") % [durum.gece_sayisi, durum.gun - 1], Rect2(r.position + Vector2(30, 350), Vector2(540, 40)), 25, Color("5b6682"))
 	var hazir: bool = asama_t > 1.0
 	if son_kazandi:
 		_dugme(Rect2(r.position + Vector2(40, 462), Vector2(520, 84)), "Haritaya devam", Color("ef6a3a"), "haritaya", hazir, 36)
@@ -1329,9 +1338,9 @@ func _menuyu_ciz() -> void:
 	F.yaz(self, "%d / %d" % [Ilerleme.toplam(), Bolumler.sayi() * 3], Rect2(rr.position + Vector2(60, 0), Vector2(140, 48)), 28, F.SARI, 0, 800)
 	var sira: int = Ilerleme.siradaki()
 	if kayitli_bolum >= 0:
-		_dugme(Rect2(o - 300, z + 44, 600, 92), "Devam et  %s" % Bolumler.no(kayitli_bolum), Color("ef6a3a"), "devam_bolum", true, 42)
+		_dugme(Rect2(o - 300, z + 44, 600, 92), Dil.c("Devam et  %s") % Bolumler.no(kayitli_bolum), Color("ef6a3a"), "devam_bolum", true, 42)
 	else:
-		_dugme(Rect2(o - 300, z + 44, 600, 92), "Oyna  %s" % Bolumler.no(sira), Color("ef6a3a"), "haritaya", true, 44)
+		_dugme(Rect2(o - 300, z + 44, 600, 92), Dil.c("Oyna  %s") % Bolumler.no(sira), Color("ef6a3a"), "haritaya", true, 44)
 	_dugme(Rect2(o - 300, z + 154, 292, 74), "Harita", Color("4a7be8"), "haritaya", true, 29)
 	_dugme(Rect2(o + 8, z + 154, 292, 74), "Klasik mod", Color("6a55b0"), "p_klasik", true, 29)
 	var alt: Array = [["Ayarlar", "p_ayarlar"], ["Nasıl oynanır", "p_yardim"], ["Hakkında", "p_hakkinda"]]

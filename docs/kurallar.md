@@ -43,6 +43,14 @@ Görsel efektler `oyun/sahne.gd` ve `oyun/golge/`, akış ve süreler `oyun/oyun
 - `oyun/simge/`: `simge_512` proje simgesi, `simge_192` Android ana simge, `on_432` ve `arka_432` Android uyarlanır simge.
 - `oyun/kurulum.gd`: proje ayarlarını bir kez düzenler (ad, simge, dikey ekran, ana sahne).
 
+## Diller
+
+- Oyun Türkçe ve İngilizce. İlk açılışta cihazın dili seçilir, Ayarlar'dan değişir, `user://stormstack_ayar.cfg` içinde saklanır.
+- Kodda yazılar Türkçe durur, karşılıkları `oyun/dil/en.gd` içindedir. Yeni bir yazı ekleyince oraya da ekle.
+- İçinde sayı ya da ad olan yazılar `Dil.c("Gece %d/%d") % [...]` biçiminde yazılır. Düz yazıları `F.yaz` kendisi çevirir.
+- Yeni dil: `en.gd` dosyasını kopyala, çevir, `oyun/dil.gd` içindeki `DILLER` listesine bir satır ekle. Ayarlardaki düğme kendiliğinden gelir. Baloo 2 yazı tipi Latin alfabesini destekler, Rusça gibi diller için yeni yazı tipi gerekir.
+- `testler.gd` eksik çeviriyi ve bozuk `%d` işaretini yakalar.
+
 ## Harita
 
 - Bölümler `oyun/bolumler.gd` içinde: afetler, parçalar, arsa şekli, kat sınırı, hazır bina, taksitler ve yıldız hedefleri.

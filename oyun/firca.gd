@@ -1,6 +1,7 @@
 extends RefCounted
 ## Ortak çizim yardımcıları: yuvarlak kutu, yazı, simge.
 
+const Dil = preload("res://oyun/dil.gd")
 const YAZI_TIPI = preload("res://oyun/yazi/Baloo2.ttf")
 const KOYU := Color("1b2236")
 const BEYAZ := Color("f7f8fc")
@@ -45,6 +46,7 @@ static func kutu(c: CanvasItem, r: Rect2, renk: Color, yaricap: float = 12.0, go
 
 ## Yazıyı r içinde ortalar. hiza: -1 sol, 0 orta, 1 sağ.
 static func yaz(c: CanvasItem, metin: String, r: Rect2, boy: int, renk := BEYAZ, hiza: int = 0, kalinlik: int = 700) -> void:
+	metin = Dil.c(metin)
 	var f: Font = yazi(kalinlik)
 	var en: float = f.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
 	if en > r.size.x and r.size.x > 0.0:

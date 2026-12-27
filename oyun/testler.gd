@@ -139,6 +139,8 @@ func _init() -> void:
 		gereksiz = gereksiz or "alasim" in d.guclendirme_sec()
 	esit(gereksiz, false, "işe yaramayan güçlendirme önerilmez")
 
+	_ceviri_testi()
+
 	print("SONUÇ: ", "TÜM TESTLER GEÇTİ" if hata == 0 else "%d HATA" % hata)
 	quit(hata)
 
@@ -148,3 +150,42 @@ func esit(gelen: Variant, beklenen: Variant, ad: String) -> void:
 	if not tamam:
 		hata += 1
 	print("  [%s] %s%s" % ["ok" if tamam else "HATA", ad, "" if tamam else "  beklenen %s, gelen %s" % [beklenen, gelen]])
+
+
+## Kodda ve verilerde geçen her Türkçe yazının bütün dillerde karşılığı olmalı.
+func _ceviri_testi() -> void:
+	const Dil = preload("res://oyun/dil.gd")
+	var yazilar: Dictionary = {}
+	for b: Dictionary in Durum.Bolumler.BOLUMLER:
+		yazilar[b.ad] = 1
+		yazilar[b.not] = 1
+	for b: Dictionary in Durum.Bolumler.BOLGELER:
+		yazilar[b.ad] = 1
+		yazilar[b.yeni] = 1
+	for g: Array in Durum.GUCLENDIRMELER.values():
+		yazilar[g[0]] = 1
+		yazilar[g[1]] = 1
+	for p: Resource in Durum.PARCALAR.values():
+		yazilar[p.ad] = 1
+		yazilar[p.aciklama] = 1
+	var r := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var harf := RegEx.create_from_string("[çğıöşüÇĞİÖŞÜ]|^[A-ZÇĞİÖŞÜ%][^/_]*[a-zçğıöşü]{2}")
+	var haric: Array = ["Music", "Stormstack", "Simurg Studio", "SIL Open Font License 1.1"]
+	for f: String in ["oyun", "pencereler", "harita", "ayar", "bolumler"]:
+		for s: String in FileAccess.get_file_as_string("res://oyun/%s.gd" % f).split("\n"):
+			if s.strip_edges().begins_with("#"):
+				continue
+			for m: RegExMatch in r.search_all(s.get_slice(" # ", 0)):
+				if harf.search(m.get_string(1)) and m.get_string(1) not in haric:
+					yazilar[m.get_string(1)] = 1
+	for kod: String in Dil.DILLER:
+		if kod == "tr":
+			continue
+		var c: Dictionary = Dil.DILLER[kod][1]
+		var eksik: Array = yazilar.keys().filter(func(y: String) -> bool: return not c.has(y))
+		esit(eksik, [], "%s: %d yazının hepsi çevrili" % [kod, yazilar.size()])
+		var isaret := RegEx.create_from_string("%[ds]")
+		var bozuk: Array = c.keys().filter(func(y: String) -> bool:
+			var al := func(m: RegExMatch) -> String: return m.get_string()
+			return isaret.search_all(y).map(al) != isaret.search_all(c[y]).map(al))
+		esit(bozuk, [], "%s: %%d ve %%s işaretleri doğru" % kod)

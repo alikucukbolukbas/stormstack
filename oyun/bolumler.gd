@@ -4,6 +4,7 @@ extends RefCounted
 ## arsa: 6 sütun. "1" boş, "0" kapalı, "k" kayalı. kat: izin verilen en çok kat.
 ## taksit ve hedef sayıları denge botuyla (bolum_botu.gd) ayarlandı.
 
+const Dil = preload("res://oyun/dil.gd")
 const BOLGELER: Array = [
 	{"ad": "Sahil Kasabası", "afet": "firtina", "renk": Color("2f8fd0"), "yeni": "Fırtına her katta ilk çarptığı parçayı zorlar. Zayıf parçaları arkaya sakla."},
 	{"ad": "Nehir Vadisi", "afet": "sel", "renk": Color("3f9e5c"), "yeni": "Sel, alt iki katın gücünü düşürür. Alta sağlam parça koy."},
@@ -112,5 +113,5 @@ static func hedefler(i: int) -> Array[int]:
 
 static func hedef_yazilari(i: int) -> Array[String]:
 	var h: Array[int] = hedefler(i)
-	return ["%d geceyi tamamla" % gece(i), "Sonunda en az %d kiralık yer kalsın" % h[0],
-		"Hiç parça kaybetme" if h[1] == 0 else "En çok %d parça kaybet" % h[1]]
+	return [Dil.c("%d geceyi tamamla") % gece(i), Dil.c("Sonunda en az %d kiralık yer kalsın") % h[0],
+		"Hiç parça kaybetme" if h[1] == 0 else Dil.c("En çok %d parça kaybet") % h[1]]

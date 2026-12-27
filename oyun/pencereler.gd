@@ -3,6 +3,7 @@ extends RefCounted
 ## Çizer ve dokunulacak yerleri oyun.tiklar ile oyun.surgular listelerine yazar.
 
 const F = preload("res://oyun/firca.gd")
+const Dil = preload("res://oyun/dil.gd")
 const Ayar = preload("res://oyun/ayar.gd")
 const Bolumler = preload("res://oyun/bolumler.gd")
 const Ilerleme = preload("res://oyun/ilerleme.gd")
@@ -15,10 +16,10 @@ const KOYU_YAZI := Color("5b6682")
 
 static func ciz(o: Control, ad: String, t: float) -> void:
 	o.draw_rect(Rect2(Vector2.ZERO, o.size), Color(0.05, 0.07, 0.14, 0.74 * clampf(t * 5.0, 0.0, 1.0)))
-	var boy: float = {"bolum": 800.0, "klasik": 530.0 if o.kayit_var() else 430.0, "duraklat": 720.0 if o.durum.bolum >= 0 else 640.0, "ayarlar": 820.0, "yardim": 900.0, "hakkinda": 640.0, "onay": 420.0}[ad]
+	var boy: float = {"bolum": 800.0, "klasik": 530.0 if o.kayit_var() else 430.0, "duraklat": 720.0 if o.durum.bolum >= 0 else 640.0, "ayarlar": 940.0, "yardim": 924.0, "hakkinda": 640.0, "onay": 420.0}[ad]
 	var r := Rect2(o.size.x * 0.5 - 310, o.size.y * 0.5 - boy * 0.5 + pow(1.0 - clampf(t * 4.0, 0.0, 1.0), 3.0) * 70.0, 620, boy)
 	F.kutu(o, r, F.BEYAZ, 34, 14)
-	var baslik: String = {"bolum": "Bölüm %s" % Bolumler.no(o.secili_bolum), "klasik": "Klasik mod", "duraklat": "Duraklatıldı", "ayarlar": "Ayarlar", "yardim": "Nasıl oynanır", "hakkinda": "Hakkında", "onay": "Emin misin?"}[ad]
+	var baslik: String = {"bolum": Dil.c("Bölüm %s") % Bolumler.no(o.secili_bolum), "klasik": "Klasik mod", "duraklat": "Duraklatıldı", "ayarlar": "Ayarlar", "yardim": "Nasıl oynanır", "hakkinda": "Hakkında", "onay": "Emin misin?"}[ad]
 	F.yaz(o, baslik, Rect2(r.position + Vector2(90, 22), Vector2(440, 70)), 50, F.KOYU, 0, 800)
 	if ad != "onay":
 		_kapat(o, Rect2(r.end.x - 82, r.position.y + 26, 58, 58))
@@ -45,8 +46,8 @@ static func _duraklat(o: Control, r: Rect2) -> void:
 	var b: int = o.durum.bolum
 	if b >= 0:
 		var h: Array[int] = Bolumler.hedefler(b)
-		F.yaz(o, "%s  %s, %s" % [Bolumler.no(b), Bolumler.BOLUMLER[b].ad, Bolumler.BOLGELER[Bolumler.bolge(b)].ad], Rect2(r.position.x + 40, y - 22, 540, 36), 26, F.KOYU, 0, 800)
-		F.yaz(o, "Kiralık yer %d/%d      Kayıp %d (en çok %d)" % [o.Hesap.daire_sayisi(o.durum.bina), h[0], o.durum.toplam_kayip, h[1]], Rect2(r.position.x + 40, y + 14, 540, 34), 23, KOYU_YAZI)
+		F.yaz(o, "%s  %s, %s" % [Bolumler.no(b), Dil.c(Bolumler.BOLUMLER[b].ad), Dil.c(Bolumler.BOLGELER[Bolumler.bolge(b)].ad)], Rect2(r.position.x + 40, y - 22, 540, 36), 26, F.KOYU, 0, 800)
+		F.yaz(o, Dil.c("Kiralık yer %d/%d      Kayıp %d (en çok %d)") % [o.Hesap.daire_sayisi(o.durum.bina), h[0], o.durum.toplam_kayip, h[1]], Rect2(r.position.x + 40, y + 14, 540, 34), 23, KOYU_YAZI)
 		y += 66
 	for a: Array in [["Devam et", TURUNCU, "geri_don"], ["Ayarlar", GRI, "p_ayarlar"], ["Nasıl oynanır", GRI, "p_yardim"], ["Baştan başla", GRI, "sor_yeni"]]:
 		o._dugme(Rect2(r.position.x + 50, y, 520, 72), a[0], a[1], a[2], true, 30)
@@ -72,15 +73,15 @@ static func _bolum(o: Control, r: Rect2) -> void:
 	for n in ol.size():
 		var k := Rect2(x0 + n * w + 4, r.position.y + 186, w - 8, 104)
 		F.kutu(o, k, Color("c2404a") if ol[n].buyuk else Color("33406b"), 18)
-		F.yaz(o, "%d. gece" % (n + 1), Rect2(k.position + Vector2(3, 6), Vector2(k.size.x - 6, 24)), 17, Color(1, 1, 1, 0.75))
+		F.yaz(o, Dil.c("%d. gece") % (n + 1), Rect2(k.position + Vector2(3, 6), Vector2(k.size.x - 6, 24)), 17, Color(1, 1, 1, 0.75))
 		F.olay_simgesi(o, ol[n].tur, 1, k.position + Vector2(k.size.x * 0.5, 50), 15, F.SARI)
-		F.yaz(o, "Güç %d" % ol[n].guc, Rect2(k.position + Vector2(3, 72), Vector2(k.size.x - 6, 26)), 19, F.BEYAZ, 0, 800)
+		F.yaz(o, Dil.c("Güç %d") % ol[n].guc, Rect2(k.position + Vector2(3, 72), Vector2(k.size.x - 6, 26)), 19, F.BEYAZ, 0, 800)
 	# Not
 	var ilk: bool = i % Bolumler.BOLGE_BOYU == 0
 	var nr := Rect2(r.position.x + 40, r.position.y + 308, 540, 96 if ilk else 60)
 	F.kutu(o, nr, Color("fff1d6"), 18)
 	if ilk:
-		o.draw_multiline_string(F.yazi(700), nr.position + Vector2(20, 37), bolge.yeni, HORIZONTAL_ALIGNMENT_CENTER, 500, 23, 3, Color("8a5a12"))
+		o.draw_multiline_string(F.yazi(700), nr.position + Vector2(20, 37), Dil.c(bolge.yeni), HORIZONTAL_ALIGNMENT_CENTER, 500, 23, 3, Color("8a5a12"))
 	else:
 		F.yaz(o, b.not, nr.grow_individual(-14, 0, -14, 0), 24, Color("8a5a12"))
 	# Hedefler
@@ -91,7 +92,7 @@ static func _bolum(o: Control, r: Rect2) -> void:
 		F.yaz(o, h[n], Rect2(r.position.x + 108, y, 470, 44), 26, F.KOYU, -1)
 	var suren: bool = o.kayitli_bolum == i
 	o._dugme(Rect2(r.position.x + 50, r.position.y + 598, 520, 92), "Devam et" if suren else "Oyna", TURUNCU, "bolum_oyna", true, 42)
-	var alt: String = "Yarım kalan oyunun var" if suren else ("Tekrar oynayıp eksik yıldızları toplayabilirsin" if Ilerleme.yildiz[i] != 0 else "Başlangıç parası %d" % Bolumler.PARA[Bolumler.bolge(i)])
+	var alt: String = "Yarım kalan oyunun var" if suren else ("Tekrar oynayıp eksik yıldızları toplayabilirsin" if Ilerleme.yildiz[i] != 0 else Dil.c("Başlangıç parası %d") % Bolumler.PARA[Bolumler.bolge(i)])
 	F.yaz(o, alt, Rect2(r.position.x + 40, r.position.y + 716, 540, 40), 23, KOYU_YAZI)
 
 
@@ -139,9 +140,18 @@ static func _ayarlar(o: Control, r: Rect2) -> void:
 		F.kutu(o, b, TURUNCU if secili else Color("e6eaf4"), 20)
 		F.yaz(o, Ayar.HIZ_AD[i], b, 27, F.BEYAZ if secili else KOYU_YAZI, 0, 800)
 		o.tiklar.append([b, "a_hiz%d" % i])
-	o._dugme(Rect2(r.position.x + 44, y + 512, 258, 60), "Rekoru sıfırla", Color("b8505a"), "sor_rekor", Ayar.rekor > 0, 23)
-	o._dugme(Rect2(r.position.x + 318, y + 512, 258, 60), "Haritayı sıfırla", Color("b8505a"), "sor_ilerleme", Ilerleme.toplam() > 0 and o.asama == o.Asama.MENU, 23)
-	o._dugme(Rect2(r.position.x + 44, y + 596, 532, 70), "Tamam", TURUNCU, "geri_don", true, 30)
+	F.yaz(o, "Dil / Language", Rect2(r.position.x + 44, y + 494, 300, 40), 29, F.KOYU, -1)
+	var kodlar: Array = Dil.DILLER.keys()
+	var w: float = (532.0 - 8.0 * (kodlar.size() - 1)) / kodlar.size()
+	for i in kodlar.size():
+		var secili: bool = Dil.secili == kodlar[i]
+		var b := Rect2(r.position.x + 44 + i * (w + 8), y + 544, w, 62)
+		F.kutu(o, b, TURUNCU if secili else Color("e6eaf4"), 20)
+		F.yaz(o, Dil.DILLER[kodlar[i]][0], b, 27, F.BEYAZ if secili else KOYU_YAZI, 0, 800)
+		o.tiklar.append([b, "dil_%s" % kodlar[i]])
+	o._dugme(Rect2(r.position.x + 44, y + 632, 258, 60), "Rekoru sıfırla", Color("b8505a"), "sor_rekor", Ayar.rekor > 0, 23)
+	o._dugme(Rect2(r.position.x + 318, y + 632, 258, 60), "Haritayı sıfırla", Color("b8505a"), "sor_ilerleme", Ilerleme.toplam() > 0 and o.asama == o.Asama.MENU, 23)
+	o._dugme(Rect2(r.position.x + 44, y + 716, 532, 70), "Tamam", TURUNCU, "geri_don", true, 30)
 
 
 static func _yardim(o: Control, r: Rect2) -> void:
@@ -160,8 +170,9 @@ static func _yardim(o: Control, r: Rect2) -> void:
 		else:
 			Parca.ciz(o, s[0], Rect2(r.position.x + 43, y + 11, 62, 62), 0.0, 0.0, 5)
 		F.yaz(o, s[1], Rect2(r.position.x + 134, y - 8, 450, 36), 28, F.KOYU, -1, 800)
-		o.draw_multiline_string(F.yazi(600), Vector2(r.position.x + 134, y + 50), s[2], HORIZONTAL_ALIGNMENT_LEFT, 456, 21, 3, KOYU_YAZI)
-		y += 134
+		o.draw_multiline_string(F.yazi(600), Vector2(r.position.x + 134, y + 50), Dil.c(s[2]), HORIZONTAL_ALIGNMENT_LEFT, 456, 21, 3, KOYU_YAZI)
+		var metin_boyu: float = F.yazi(600).get_multiline_string_size(Dil.c(s[2]), HORIZONTAL_ALIGNMENT_LEFT, 456, 21, 3).y
+		y += maxf(134.0, metin_boyu + 54.0)
 	o._dugme(Rect2(r.position.x + 44, r.end.y - 100, 532, 70), "Anladım", TURUNCU, "geri_don", true, 30)
 
 
@@ -175,6 +186,6 @@ static func _hakkinda(o: Control, r: Rect2) -> void:
 
 
 static func _onay(o: Control, r: Rect2) -> void:
-	F.yaz(o, {"rekor": "Klasik mod rekorun silinecek.", "ilerleme": "Bütün yıldızların ve bölümlerin silinecek.", "bolum": "%s bölümündeki yarım oyunun silinecek." % Bolumler.no(maxi(0, o.kayitli_bolum))}.get(o.onay_isi, "Şu anki oyunun silinecek."), Rect2(r.position.x + 30, r.position.y + 122, 560, 50), 29, KOYU_YAZI)
+	F.yaz(o, {"rekor": "Klasik mod rekorun silinecek.", "ilerleme": "Bütün yıldızların ve bölümlerin silinecek.", "bolum": Dil.c("%s bölümündeki yarım oyunun silinecek.") % Bolumler.no(maxi(0, o.kayitli_bolum))}.get(o.onay_isi, "Şu anki oyunun silinecek."), Rect2(r.position.x + 30, r.position.y + 122, 560, 50), 29, KOYU_YAZI)
 	o._dugme(Rect2(r.position.x + 50, r.position.y + 204, 520, 76), "Evet, sil" if o.onay_isi in ["rekor", "ilerleme"] else "Evet, baştan başla", Color("d9505a"), "onay_evet", true, 30)
 	o._dugme(Rect2(r.position.x + 50, r.position.y + 304, 520, 70), "Vazgeç", GRI, "geri_don", true, 29)
